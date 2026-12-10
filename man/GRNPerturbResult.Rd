@@ -13,21 +13,20 @@ GRNPerturbResult(
   base_GRN = NULL,
   group.by = "celltype",
   assay = "RNA",
-  layer = "data",
+  layer = NULL,
   counts_layer = "counts",
-  embedding = "umap",
+  embedding = NULL,
   features = NULL,
   genes = NULL,
   perturb_value = 0,
   n_propagation = 3,
   n_pca_dims = 50,
-  k = NULL,
   alpha = 10,
   bagging_number = 20,
   n_jobs = -1,
-  filter_links = TRUE,
   overwrite = FALSE,
-  verbal = TRUE
+  verbal = TRUE,
+  threshold_number = NULL
 )
 }
 \arguments{
@@ -37,7 +36,7 @@ GRNPerturbResult(
 
 \item{oracle}{A CellOracle Oracle object or file path.}
 
-\item{links}{A CellOracle Links object or file path.}
+\item{links}{A CellOracle Links object or file path with saved per-state edges.}
 
 \item{save_dir}{Directory for CellOracle and intermediate SCM results.}
 
@@ -47,13 +46,16 @@ GRNPerturbResult(
 
 \item{assay}{Assay used for SCM calculation.}
 
-\item{layer}{Expression layer used for SCM calculation.}
+\item{layer}{Reference SCM expression layer, defaulting to the assay default.
+When learning a GRN from a prior, KO starts from this same layer.}
 
 \item{counts_layer}{Raw-count layer used to build the CellOracle object.}
 
-\item{embedding}{Seurat dimensional reduction used by CellOracle.}
+\item{embedding}{Stored Seurat reduction, or \code{NULL} to use UMAP when
+available and two expression PCs otherwise.}
 
-\item{features}{Genes used when building the CellOracle object.}
+\item{features}{Genes used when learning a GRN. By default, take the
+intersection of the expression layer and the target rows of the prior.}
 
 \item{genes}{Genes to perturb; \code{NULL} uses all available regulatory genes.}
 
@@ -61,9 +63,7 @@ GRNPerturbResult(
 
 \item{n_propagation}{Number of CellOracle propagation steps.}
 
-\item{n_pca_dims}{Number of principal components used for KNN imputation.}
-
-\item{k}{Number of nearest neighbours.}
+\item{n_pca_dims}{Number of principal components used by CellOracle to select neighbouring cells.}
 
 \item{alpha}{Ridge coefficient.}
 
@@ -71,11 +71,12 @@ GRNPerturbResult(
 
 \item{n_jobs}{Number of CPU cores used by CellOracle.}
 
-\item{filter_links}{Logical; whether to filter the Links object.}
-
 \item{overwrite}{Logical; whether to overwrite cached SCM results.}
 
 \item{verbal}{Logical; whether to print progress messages.}
+
+\item{threshold_number}{Maximum number of edges per state when learning
+Links from a prior. \code{NULL} uses the CellOracle default.}
 }
 \value{
 A list compatible with the output of \code{PerturbResult()}.

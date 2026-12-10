@@ -19,7 +19,7 @@ plot_brweight <- function(brweight, title = NULL, font_size = 40) {
   nAttrs$fillcolor <- c("HSC" = "grey")
   attrs$edge$fontsize <- font_size
   # attrs$edge$fontcolor <- 'red'
-  plot(gp, edgeAttrs = eAttrs, nodeAttrs = nAttrs, attrs = attrs, main = title)
+  Rgraphviz::plot(gp, edgeAttrs = eAttrs, nodeAttrs = nAttrs, attrs = attrs, main = title)
 }
 
 #' Plot a directed acyclic graph
@@ -40,7 +40,7 @@ dagPlot <- function(DAG, weight = FALSE, ...) {
     eAttrs$lwd <- DAG$freq
     names(eAttrs$lwd) <- rownames(DAG)
   }
-  plot(gp, edgeAttrs = eAttrs, ...)
+  Rgraphviz::plot(gp, edgeAttrs = eAttrs, ...)
 }
 
 #' Plot an undirected graph
@@ -50,12 +50,13 @@ dagPlot <- function(DAG, weight = FALSE, ...) {
 #' @param weight Logical; whether to display edge weights.
 #' @param ... Additional arguments passed to `plot()`.
 #'
+#' @param nodes Optional names of all states, including isolated states.
 #' @return The plotted graph, invisibly.
 #' @export
-ugPlot <- function(ug, weight = FALSE, ...) {
+ugPlot <- function(ug, weight = FALSE, ..., nodes = NULL) {
   gp <- ug[, c("node1", "node2")] %>%
     as.matrix() %>%
-    graph::ftM2graphNEL(., edgemode = "undirected")
+    graph::ftM2graphNEL(., V = nodes, edgemode = "undirected")
   eAttrs <- list()
   if (isTRUE(weight)) {
     ug <- ug %>%
@@ -71,7 +72,7 @@ ugPlot <- function(ug, weight = FALSE, ...) {
     eAttrs$lwd <- ug[graph::edgeNames(gp), "strength"]
     names(eAttrs$lwd) <- graph::edgeNames(gp)
   }
-  plot(gp, edgeAttrs = eAttrs)
+  Rgraphviz::plot(gp, edgeAttrs = eAttrs, ...)
 }
 
 #' Plot a network with reference-based edge colours
@@ -103,8 +104,8 @@ colorEdges <- function(
     as.data.frame() %>%
     tibble::rownames_to_column("from") %>%
     tidyr::pivot_longer(-from, names_to = "to", values_to = "dist") %>%
-    mutate(arc = paste0(from, '~', to)) %>%
-    mutate(
+    dplyr::mutate(arc = paste0(from, '~', to)) %>%
+    dplyr::mutate(
       col = ifelse(
         arc %in% ref_arcs,
         'black',
@@ -147,7 +148,7 @@ colorEdges <- function(
   graph <- Rgraphviz::layoutGraph(gNEL, attrs = attrs, nodeAttrs = node_attrs)
 
   # 6. Final Drawing Overrides
-  nodeRenderInfo(graph) <- list(
+  graph::nodeRenderInfo(graph) <- list(
     fill = if (!is.null(node_col)) node_col[node_names] else "transparent",
     fontsize = fontsize,
     # Standardizing points for rendering
@@ -157,7 +158,7 @@ colorEdges <- function(
 
   if (nrow(bnlearn::arcs(net)) > 0) {
     # Ensure edge colors are applied to the calculated graph
-    edgeRenderInfo(graph) <- list(col = edge_colors)
+    graph::edgeRenderInfo(graph) <- list(col = edge_colors)
   }
 
   # 7. Final Render

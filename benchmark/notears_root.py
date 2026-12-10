@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Derived from Xun Zheng and contributors’ linear NOTEARS implementation.
+# Adapted for constrained root fitting and benchmark I/O.
+# SPDX-License-Identifier: Apache-2.0
 """Linear NOTEARS with a hard exogenous-root constraint.
 
 Matrix convention throughout this script:

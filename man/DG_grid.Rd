@@ -6,11 +6,11 @@
 \usage{
 DG_grid(
   mem,
-  params = c(1:100)/100,
+  params = NULL,
   whiteList = NULL,
   blackList = NULL,
   root = NULL,
-  ugMethod = "cmi2ni",
+  ugMethod = "slopcor",
   dagMethod = "hc",
   ncores = 1
 )
@@ -18,8 +18,7 @@ DG_grid(
 \arguments{
 \item{mem}{A data matrix with genes in rows and cell types in columns.}
 
-\item{params}{Numeric vector of tuning parameters for the undirected-graph
-method, generally ranging from 0 to 1.}
+\item{params}{Numeric grid. NULL uses the 20 default settings for the selected method.}
 
 \item{whiteList}{A data frame or character vector specifying arcs that must
 be present in the network.}
@@ -29,7 +28,7 @@ not be present in the network.}
 
 \item{root}{Character vector of root nodes, which cannot have incoming arcs.}
 
-\item{ugMethod}{Character string specifying the undirected-graph method.}
+\item{ugMethod}{Skeleton method: \code{"slopcor"} (default) or \code{"cmi2ni"}.}
 
 \item{dagMethod}{Character string specifying the method used to determine arc
 directions.}

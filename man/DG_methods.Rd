@@ -11,7 +11,7 @@ DG_methods(
   whiteList = NULL,
   blackList = NULL,
   plot = FALSE,
-  ugMethod = "cmi2ni",
+  ugMethod = "slopcor",
   dagMethod = "hc"
 )
 }
@@ -30,7 +30,7 @@ not be present in the network.}
 
 \item{plot}{Logical; whether to plot the learned network.}
 
-\item{ugMethod}{Character string specifying the undirected-graph method.}
+\item{ugMethod}{Skeleton method: \code{"slopcor"} (default) or \code{"cmi2ni"}.}
 
 \item{dagMethod}{Character string specifying the method used to determine arc
 directions.}

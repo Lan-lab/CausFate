@@ -11,14 +11,14 @@ PrepareCellOracle(
   group.by = "celltype",
   assay = "RNA",
   counts_layer = "counts",
-  embedding = "umap",
+  embedding = NULL,
   features = NULL,
   n_pca_dims = 50,
-  k = NULL,
   alpha = 10,
   bagging_number = 20,
   n_jobs = -1,
-  verbal = TRUE
+  verbal = TRUE,
+  threshold_number = NULL
 )
 }
 \arguments{
@@ -34,13 +34,12 @@ PrepareCellOracle(
 
 \item{counts_layer}{Raw-count layer.}
 
-\item{embedding}{Seurat dimensional reduction.}
+\item{embedding}{Stored Seurat reduction. By default use UMAP when available, otherwise calculate two expression PCs.}
 
-\item{features}{Genes used by CellOracle; \code{NULL} uses the variable features.}
+\item{features}{Optional training genes. By default, intersect the default expression layer with the prior's \code{gene_short_name} targets, in expression row order. Training uses the corresponding rows of \code{counts_layer}.}
 
-\item{n_pca_dims}{Number of principal components used for KNN imputation.}
+\item{n_pca_dims}{Number of principal components used by CellOracle to select neighbouring cells.}
 
-\item{k}{Number of nearest neighbours.}
 
 \item{alpha}{Ridge coefficient used for GRN inference.}
 
@@ -49,10 +48,13 @@ PrepareCellOracle(
 \item{n_jobs}{Number of CPU cores used by CellOracle.}
 
 \item{verbal}{Logical; whether to print progress messages.}
+
+\item{threshold_number}{Maximum number of edges per state when filtering newly learned Links. \code{NULL} uses the CellOracle default.}
 }
 \value{
 A list containing the Oracle and Links objects and their file paths.
 }
 \description{
-Prepare CellOracle objects
+The neighbourhood size for CellOracle training is 2.5 percent of training cells,
+rounded down and bounded between two (where possible) and the cell count minus one.
 }

@@ -13,12 +13,14 @@ EffectMatrix(
 }
 \arguments{
 \item{diffBN}{A list containing perturbation results. The object must contain
-\code{ref} and either \code{perturb} or \code{raw}. Depending on the
-selected metric, \code{n_sample}, \code{n_permutation}, or a precomputed
-\code{diff} component may also be used.}
+\code{ref} and either \code{perturb} or \code{raw}. Each reference
+sample provides a coefficient per edge, and each perturbation run provides
+an edge-by-feature coefficient matrix.}
 
 \item{dist_metric}{Effect metric (case-insensitive): \code{"diff_mean"}
-(default), \code{"W1"}, \code{"W2"}, \code{"energy"}, or \code{"mmd"}.}
+(default), \code{"W1"}, \code{"W2"}, \code{"energy"}, or \code{"mmd"}.
+If omitted, use the metric stored in the perturbation result, falling back
+to \code{"diff_mean"} for results without a recorded metric.}
 
 \item{mmd_n_sample}{Integer specifying the maximum number of perturbed
 coefficient values sampled per edge when estimating the Gaussian kernel
@@ -37,22 +39,18 @@ differences or distribution-based distance metrics.
 }
 \details{
 The returned effect matrix has perturbed genes or features in rows and
-network edges in columns.
+network edges in columns. Named coefficients are matched by edge and feature
+across runs. Unnamed axes follow input order.
 
-\code{dist_metric = "diff_mean"} calculates the signed sum of paired
-reference-minus-perturbed coefficient differences. No absolute value
-or division by the number of runs is applied here. With equal repeat counts,
-this differs from the signed mean shift by a common scale factor.
+For each feature and edge, \code{dist_metric = "diff_mean"} subtracts the
+mean perturbed coefficient across all perturbation runs from the mean
+reference coefficient across all reference samples. The result is signed.
 \code{diffScore(..., abs = TRUE)} takes absolute edge effects before summing
 over the selected edges. Use that default for magnitude-based rankings.
 
-\code{dist_metric = "diff_mean"} calculates effects using
-\code{get_diffCoeff(..., mode = "mean")} for each paired
-reference and perturbation result, followed by summation across runs.
-
 \code{dist_metric = "W1"} and \code{dist_metric = "W2"} calculate the first- and
 second-order Wasserstein distances, respectively, between the reference and
-perturbed coefficient distributions for each gene-edge pair.
+perturbed coefficient distributions for each gene-edge pair using the optional \pkg{transport} package.
 
 \code{dist_metric = "energy"} calculates the one-dimensional energy distance
 between the reference and perturbed coefficient distributions.

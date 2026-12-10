@@ -3,40 +3,25 @@
 #' Use an undirected-graph algorithm to identify connections between nodes.
 #'
 #' @param mem A data matrix with genes in rows and cell types in columns.
-#' @param param Numeric tuning parameter for the undirected-graph method,
-#'   generally ranging from 0 to 1.
+#' @param param SLOPcor edge density in [0, 1] or a positive CMI2NI threshold.
 #' @param plot Logical; whether to plot the learned graph.
 #' @param weight Logical; whether to display edge weights in the plot.
-#' @param ugMethod Character string specifying the undirected-graph method.
+#' @param ugMethod Skeleton method: `"slopcor"` (default) or `"cmi2ni"`.
 #'
-#' @return The result returned by the selected undirected-graph method.
+#' @return A data frame of undirected edges with columns node1, node2 and strength.
 UG_methods <- function(
   mem,
   param = 0.2,
   plot = FALSE,
   weight = FALSE,
-  ugMethod = "cmi2ni"
+  ugMethod = "slopcor"
 ) {
-  if (ugMethod == "GeneNet") {
-    ug <- network.GeneNet(expr.data = (mem), fdr = param)
-  } else if (ugMethod == "ns") {
-    ug <- network.ns(expr.data = (mem), alpha = param)
-  } else if (ugMethod == "glasso") {
-    ug <- network.glasso(expr.data = (mem), lambda = param)
-  } else if (ugMethod == "glassosf") {
-    ug <- network.glassosf(expr.data = (mem), alpha = param)
-  } else if (ugMethod == "pcacmi") {
-    ug <- network.pcacmi(expr.data = (mem), lambda = param)
-  } else if (ugMethod == "cmi2ni") {
-    ug <- network.cmi2ni(expr.data = (mem), lambda = param)
-  } else if (ugMethod == "space") {
-    ug <- network.space(expr.data = (mem), alpha = param)
-  } else if (ugMethod == "bayesianglasso") {
-    ug <- network.bayesianglasso(expr.data = (mem), prob = param)
-  }
-
+  if (length(param) != 1L) stop("Supply one skeleton parameter.")
+  param <- ug_parameters(ugMethod, param)
+  path <- ug_parameter_path(mem, ugMethod)
+  ug <- path(param)
   if (plot) {
-    ugPlot(ug, main = paste0(ugMethod, ", para = ", param), weight = weight)
+    ugPlot(ug, main = paste0(ugMethod, ", para = ", param), weight = weight, nodes = colnames(mem))
   }
   return(ug)
 }
@@ -48,14 +33,13 @@ UG_methods <- function(
 #' the selected undirected- and directed-graph methods.
 #'
 #' @param mem A data matrix with genes in rows and cell types in columns.
-#' @param params Numeric vector of tuning parameters for the undirected-graph
-#'   method, generally ranging from 0 to 1.
+#' @param params Numeric grid. NULL uses the 20 default settings for the selected method.
 #' @param whiteList A data frame or character vector specifying arcs that must
 #'   be present in the network.
 #' @param blackList A data frame or character vector specifying arcs that must
 #'   not be present in the network.
 #' @param root Character vector of root nodes, which cannot have incoming arcs.
-#' @param ugMethod Character string specifying the undirected-graph method.
+#' @param ugMethod Skeleton method: `"slopcor"` (default) or `"cmi2ni"`.
 #' @param dagMethod Character string specifying the method used to determine arc
 #'   directions.
 #' @param ncores Number of cores available for computation.
@@ -63,15 +47,15 @@ UG_methods <- function(
 #' @return A list of network structures, one for each parameter value.
 DG_grid <- function(
   mem,
-  params = c(1:100) / 100,
+  params = NULL,
   whiteList = NULL,
   blackList = NULL,
   root = NULL,
-  ugMethod = "cmi2ni",
+  ugMethod = "slopcor",
   dagMethod = "hc",
   ncores = 1
 ) {
-  # doParallel::registerDoParallel(cores = ncores)
+  params <- ug_parameters(ugMethod, params)
   dags <- foreach::foreach(param = params, .combine = c) %do%
     {
       tmp <- list()
@@ -103,7 +87,7 @@ DG_grid <- function(
 #' @param blackList A data frame or character vector specifying arcs that must
 #'   not be present in the network.
 #' @param plot Logical; whether to plot the learned network.
-#' @param ugMethod Character string specifying the undirected-graph method.
+#' @param ugMethod Skeleton method: `"slopcor"` (default) or `"cmi2ni"`.
 #' @param dagMethod Character string specifying the method used to determine arc
 #'   directions.
 #'
@@ -116,7 +100,7 @@ DG_methods <- function(
   whiteList = NULL,
   blackList = NULL,
   plot = FALSE,
-  ugMethod = "cmi2ni",
+  ugMethod = "slopcor",
   dagMethod = "hc"
 ) {
   "Edges in whiteList and blackList should be in the form of node1~node2"
@@ -144,263 +128,114 @@ DG_methods <- function(
 }
 
 
-#' Learn directed graphs from single-cell samples
-#'
-#' Learn network structures across parameter values and cell samples from a
-#' Seurat object.
-#'
-#' @param dat A Seurat object.
-#' @param resampling_fraction Fraction of cells included in each resampled
-#'   dataset.
-#' @param N_smpl Number of cell samples.
-#' @param params Numeric vector of tuning parameters for the undirected-graph
-#'   method.
-#' @param whiteList A data frame or character vector specifying arcs that must
-#'   be present in the network.
-#' @param blackList A data frame or character vector specifying arcs that must
-#'   not be present in the network.
-#' @param root Character vector of root nodes, which cannot have incoming arcs.
-#' @param ugMethod Character string specifying the undirected-graph method.
-#' @param dagMethod Character string specifying the method used to determine arc
-#'   directions.
-#' @param ncores Number of cores used for computation.
-#' @param seed Numeric random seed.
-#'
-#' @return A list of network structures for each parameter value and cell
-#'   sample.
-DG_smpl <- function(
-  dat,
-  resampling_fraction = 0.3,
-  N_smpl = 10,
-  params = c(1:100) / 100,
-  whiteList = NULL,
-  blackList = NULL,
-  root = NULL,
-  ugMethod = "cmi2ni",
-  dagMethod = "hc",
-  ncores = 64,
-  seed = Sys.time()
-) {
-  set.seed(as.numeric(seed))
-  meta <- dat@meta.data %>% tibble::rownames_to_column("CellID")
-  ctypes <- names(table(meta$celltype))
-  random_number <- stats::runif(N_smpl, 1, as.numeric(seed))
-
-  doParallel::registerDoParallel(cores = ncores)
-  dags.smpl <- foreach::foreach(i_smpl = 1:N_smpl, .combine = c) %dopar%
-    {
-      set.seed(random_number[i_smpl])
-      smpl.ttl <- 50
-      meta.smpl <- tibble::tibble()
-      while (TRUE) {
-        meta.smpl <- meta %>%
-          dplyr::group_by(celltype) %>%
-          dplyr::sample_frac(resampling_fraction)
-        if (length(unique(meta.smpl$celltype)) == length(ctypes)) {
-          break
-        }
-        smpl.ttl <- smpl.ttl - 1
-        if (smpl.ttl == 0) {
-          stop(
-            "Failed sampling attempts reach limit: consider whether resampling_fraction is too low or the dataset is invalid."
-          )
-        }
-      }
-      dat.smpl <- subset(dat, cells = meta.smpl$CellID)
-      meta_tmp <- dat.smpl$celltype
-      tmp <- data.frame(dat.smpl@assays$RNA@data)
-      mem.smpl <- data.frame(matrix(0, nrow = nrow(tmp), ncol = length(ctypes)))
-      colnames(mem.smpl) <- ctypes
-      rownames(mem.smpl) <- rownames(tmp)
-      for (c_t in ctypes) {
-        mem.smpl[c_t] <- tmp[, meta_tmp == c_t, drop = FALSE] %>%
-          rowMeans()
-      }
-      dags <- list()
-      dags[[1]] <- DG_grid(
-        mem.smpl,
-        params = params,
-        whiteList = whiteList,
-        blackList = blackList,
-        root = root,
-        ugMethod = ugMethod,
-        dagMethod = dagMethod,
-        ncores = ncores
-      )
-      dags
-    }
-  dags.smpl
-}
-
 #' Learn Bayesian network structures
 #'
-#' Learn network structures across parameter values, with optional cell
-#' sampling for single-cell data.
+#' Fit one directed graph per bootstrap draw and undirected-graph parameter.
 #'
-#' @param dat A Seurat object in single-cell mode or an expression matrix in
-#'   bulk mode.
-#' @param resampling_fraction Fraction of cells included in each resampled
-#'   dataset.
-#' @param N_smpl Number of cell samples.
-#' @param params Numeric vector of tuning parameters for the undirected-graph
-#'   method.
-#' @param whiteList A data frame or character vector specifying arcs that must
-#'   be present in the network.
-#' @param blackList A data frame or character vector specifying arcs that must
-#'   not be present in the network.
-#' @param root Character vector of root nodes, which cannot have incoming arcs.
-#' @param ugMethod Character string specifying the undirected-graph method.
-#' @param dagMethod Character string specifying the method used to determine arc
-#'   directions.
-#' @param ncores Number of cores used for computation.
-#' @param mode Character string specifying `"single_cell"` or `"bulk"` mode.
-#' @param seed Numeric random seed.
-#'
-#' @return A list of learned network structures.
+#' @param dat A Seurat object with normalized RNA data and celltype metadata,
+#'   or a list with a numeric feature-by-cell matrix `x` and matching `labels`.
+#'   In bulk mode, supply a feature-by-state matrix or data frame.
+#' @param resampling_fraction Fraction of each state's cells drawn with
+#'   replacement. The default draws each state's original cell count.
+#' @param N_smpl Number of stratified bootstrap draws; bulk uses one matrix.
+#' @param params Numeric grid. NULL selects 20 densities (0.05 to 1) for SLOPcor
+#'   or 20 thresholds (0.05 to 0.24) for cmi2ni.
+#' @param whiteList,blackList Directed constraints for candidate learning, as
+#'   from/to columns or strings such as `"A~B"`. Whitelisted candidate edges
+#'   are subject to subsequent aggregation and coefficient trimming.
+#' @param root Optional state name(s) forbidden incoming arcs in every candidate.
+#' @param ugMethod Undirected graph method. The default, `"slopcor"`, uses SLOPcor (shrinkage-based smallest low-order partial correlation).
+#'   It shrinks the state correlation matrix toward the identity and ranks each pair by the smallest
+#'   absolute value among its marginal and first-order partial correlations. Select
+#'   `"cmi2ni"` for the matched CMI2NI bootstrap.
+#' @param dagMethod Directed learner from bnlearn. The default hc uses Gaussian
+#'   BIC on signed state means.
+#' @param ncores Number of bootstrap workers on platforms supporting fork.
+#' @param mode Either `"single_cell"` or `"bulk"`.
+#' @param seed Graph-learning seed (default 42).
+#' @param n_features Maximum eligible features, ranked by tie-corrected
+#'   Kruskal-Wallis H in single-cell mode or across-state variance in bulk.
+#'   Use NULL for an already selected feature or PC axis, preserving row order.
+#' @return A list of parameter-named bn candidates in bulk mode, or a list of
+#'   such grids (one per draw) in single-cell mode.
 #' @export
-#'
 #' @importFrom magrittr %>%
 #' @importFrom foreach %dopar%
 #' @importFrom foreach %do%
+#' @importFrom tidyr replace_na
 #' @import bnlearn
-#'
 BNLearning <- function(
   dat,
-  resampling_fraction = 0.3,
+  resampling_fraction = 1,
   N_smpl = 10,
-  params = c(1:100) / 100,
+  params = NULL,
   whiteList = NULL,
   blackList = NULL,
   root = NULL,
-  ugMethod = "cmi2ni",
+  ugMethod = "slopcor",
   dagMethod = "hc",
   ncores = 1,
   mode = "single_cell",
-  seed = Sys.time()
-) {
-  if (mode == "single_cell") {
-    BNLearn_result <- DG_smpl(
-      dat = dat,
-      resampling_fraction = resampling_fraction,
-      N_smpl = N_smpl,
-      params = params,
-      whiteList = whiteList,
-      blackList = blackList,
-      root = root,
-      ugMethod = ugMethod,
-      dagMethod = dagMethod,
-      ncores = ncores,
-      seed = seed
-    )
-  } else if (mode == "bulk") {
-    BNLearn_result <- DG_grid(
-      dat,
-      params,
-      whiteList,
-      blackList,
-      root,
-      ugMethod,
-      dagMethod,
-      ncores
-    )
-  } else {
-    BNLearn_result <- NULL
-    print("Wrong mode!")
-  }
-  BNLearn_result
-}
+  seed = 42,
+  n_features = 2000L
+) with_graph_collation({
+  mode <- match.arg(mode, c("single_cell", "bulk"))
+  input <- graph_learning_input(dat, mode, n_features)
+  graph_candidates(input, resampling_fraction, N_smpl, params, whiteList,
+                   blackList, root, ugMethod, dagMethod, ncores, seed)
+})
 
 #' Learn the principal DAG from data
 #'
-#' `learnDAG` uses `BNLearning` to generate a set of possible DAGs representing
-#' the differentiation network and analyses these graphs to give the final DAG.
+#' Aggregate candidate graphs by joint voting, remove cycles, then prune once
+#' on all selected features using unsampled state means.
 #'
-#' @param dat A Seurat object in single-cell mode or an expression matrix in
-#'   bulk mode.
-#' @param resampling_fraction Fraction of cells included in each resampled
-#'   dataset.
-#' @param N_smpl Number of cell samples.
-#' @param params Numeric vector of tuning parameters for the undirected-graph
-#'   method.
-#' @param whiteList A data frame or character vector specifying arcs that must
-#'   be present in the network.
-#' @param blackList A data frame or character vector specifying arcs that must
-#'   not be present in the network.
-#' @param root Character vector of root nodes, which cannot have incoming arcs.
-#' @param ugMethod Character string specifying the undirected-graph method.
-#' @param dagMethod Character string specifying the method used to determine arc
-#'   directions.
-#' @param ncores Number of cores used for computation.
-#' @param mode Character string specifying `"single_cell"` or `"bulk"` mode.
-#' @param Emin Minimum number of arcs required for a DAG to be retained.
-#' @param Emax Maximum number of arcs allowed for a DAG to be retained.
-#'
-#' @return A `bn` object representing the principal directed acyclic graph.
-#'
+#' @inherit local_pruning details
+#' @inheritParams BNLearning
+#' @param Emin,Emax Optional lower and upper arc counts for eligible candidates.
+#' @param trim Logical; use one relative-coefficient trim with the defaults in `trimDAG()`.
+#'   Set FALSE to return the raw acyclic graph for a separate case-specific trim.
+#' @param plot Logical; display the returned network.
+#' @return A bn object containing every input state.
 #' @export
-#'
 learnDAG <- function(
   dat,
-  resampling_fraction = 0.3,
+  resampling_fraction = 1,
   N_smpl = 10,
-  params = c(1:100) / 100,
+  params = NULL,
   whiteList = NULL,
   blackList = NULL,
   root = NULL,
-  ugMethod = "cmi2ni",
+  ugMethod = "slopcor",
   dagMethod = "hc",
   ncores = 1,
   mode = "single_cell",
-  Emin = 1,
-  Emax = 50
-) {
-  DAGs <- BNLearning(
-    dat,
-    resampling_fraction = resampling_fraction,
-    N_smpl = N_smpl,
-    params = params,
-    whiteList = whiteList,
-    blackList = blackList,
-    root = root,
-    ugMethod = ugMethod,
-    dagMethod = dagMethod,
-    ncores = ncores,
-    mode = mode
-  )
-  if (mode == "single_cell") {
-    ctypes <- names(table(dat$celltype))
-    # Old method:
-    # tmp <- lapply(DAGs,function(x){df2mat(combineDAGs(x,Emin = 1,Emax = 50))})
-    # b = norm_mat(tmp[[1]][ctypes,ctypes]);for (i in 2:length(tmp)) {b = b + norm_mat(tmp[[i]][ctypes,ctypes])}
-    # print(b)
-    # return(b)
-
-    # crudeUG <-foreach::foreach(DAG=DAGs,.combine=rbind)%dopar%{rmCyc_sorted(combineDAGs(DAG, Emin = Emin, Emax = Emax))}
-    # crudeUG <- crudeUG%>%
-    #   dplyr::group_by(from, to) %>%
-    #   dplyr::summarise(freq = sum(freq)) %>%
-    #   as.data.frame() %>%
-    #   dplyr::mutate(edge = paste0(from, "~", to)) %>%
-    #   tibble::remove_rownames() %>%
-    #   tibble::column_to_rownames("edge")
-
-    crudeUG <- combineDAGsmpl(DAGs, Emin = Emin, Emax = Emax)
-    crudeDAG <- rmCyc_sorted(crudeUG)
-  } else if (mode == "bulk") {
-    ctypes <- colnames(dat)
-    crudeUG <- combineDAGs(DAGs, Emin = Emin, Emax = Emax)
-    crudeDAG <- rmCyc_sorted(crudeUG)
-  } else {
-    error("Invalid mode!")
+  Emin = NULL,
+  Emax = NULL,
+  seed = 42,
+  n_features = 2000L,
+  trim = TRUE,
+  plot = FALSE
+) with_graph_collation({
+  mode <- match.arg(mode, c("single_cell", "bulk"))
+  input <- graph_learning_input(dat, mode, n_features)
+  grids <- graph_candidates(input, resampling_fraction, N_smpl, params, whiteList,
+                   blackList, root, ugMethod, dagMethod, ncores, seed)
+  freq <- if (mode == "bulk") combineDAGs(grids, Emin, Emax) else
+    combineDAGsmpl(grids, Emin, Emax, ncores = ncores, model_averaging = "joint")
+  dag <- bnlearn::empty.graph(input$nodes)
+  if (nrow(freq)) {
+    mem <- if (mode == "bulk") as.data.frame(input$x, check.names = FALSE) else
+      graph_state_means(input$x, input$groups)
+    kept <- local_pruning(freq, mem)
+    bnlearn::arcs(dag) <- as.matrix(kept[, c("from","to"), drop = FALSE])
+    if (trim && bnlearn::narcs(dag)) {
+      dag <- trimDAG(mem, dag, plot = FALSE)
+    }
   }
-  outputDAG <- bnlearn::empty.graph(ctypes)
-  strc1 <- crudeDAG[, 1:2]
-  strc1[, 1] <- as.character(strc1[, 1])
-  strc1[, 2] <- as.character(strc1[, 2])
-  bnlearn::arcs(outputDAG) <- strc1
-  graphviz.plot(outputDAG, shape = "ellipse")
-  return(outputDAG)
-}
+  if (plot) bnlearn::graphviz.plot(dag, shape = "ellipse")
+  dag
+})
 
 #' Combine DAGs and remove cycles
 #'
@@ -411,74 +246,114 @@ learnDAG <- function(
 #' @param Emin Minimum number of arcs required for a DAG to be retained.
 #' @param Emax Maximum number of arcs allowed for a DAG to be retained.
 #'
+#' @inheritParams local_pruning
+#' @param plot Logical; display the combined network.
 #' @return A `bn` object representing the combined acyclic graph.
 #' @export
 combineAndRmCyc <- function(
   DAGs,
   mode = "single_cell",
   Emin = NULL,
-  Emax = NULL
+  Emax = NULL,
+  mem = NULL,
+  plot = TRUE
 ) {
-  if (mode == "single_cell") {
-    ctypes <- names(table(dat$celltype))
-    # Old method:
-    # tmp <- lapply(DAGs,function(x){df2mat(combineDAGs(x,Emin = 1,Emax = 50))})
-    # b = norm_mat(tmp[[1]][ctypes,ctypes]);for (i in 2:length(tmp)) {b = b + norm_mat(tmp[[i]][ctypes,ctypes])}
-    # print(b)
-    # return(b)
-
-    crudeUG <- foreach::foreach(DAG = DAGs, .combine = rbind) %dopar%
-      {
-        rmCyc_sorted(combineDAGs(DAG, Emin = Emin, Emax = Emax))
-      }
-    crudeUG <- crudeUG %>%
-      dplyr::group_by(from, to) %>%
-      dplyr::summarise(freq = sum(freq)) %>%
-      as.data.frame() %>%
-      dplyr::mutate(edge = paste0(from, "~", to)) %>%
-      tibble::remove_rownames() %>%
-      tibble::column_to_rownames("edge")
-
-    # crudeUG <- combineDAGsmpl(DAGs, Emin = Emin,Emax=Emax)
-    crudeDAG <- rmCyc_sorted(crudeUG)
-  } else if (mode == "bulk") {
-    ctypes <- colnames(dat)
-    crudeUG <- combineDAGs(DAGs, Emin = Emin, Emax = Emax)
-    crudeDAG <- rmCyc_sorted(crudeUG)
-  } else {
-    error("Invalid mode!")
-  }
-  outputDAG <- bnlearn::empty.graph(ctypes)
-  strc1 <- crudeDAG[, 1:2]
-  strc1[, 1] <- as.character(strc1[, 1])
-  strc1[, 2] <- as.character(strc1[, 2])
-  bnlearn::arcs(outputDAG) <- strc1
-  graphviz.plot(outputDAG, shape = "ellipse")
-  return(outputDAG)
+  mode <- match.arg(mode, c("single_cell", "bulk"))
+  grid <- if (mode == "bulk") DAGs else DAGs[[1L]]
+  ctypes <- bnlearn::nodes(grid[[1L]])
+  crudeUG <- if (mode == "bulk") combineDAGs(DAGs, Emin, Emax) else
+    combineDAGsmpl(DAGs, Emin, Emax, ncores = 1L, model_averaging = "two-tier", mem = mem)
+  kept <- local_pruning(crudeUG, mem)
+  df2bn(kept, ctypes, plot)
 }
 
 #' Remove cycles in descending edge-weight order
 #'
 #' @param dS A summarized network structure.
 #'
+#' @param mem Full unsampled learning-feature-by-state means, or the full
+#'   learning matrix in bulk mode. Without data, an ambiguous reciprocal pair
+#'   uses the legacy greedy edge order and emits a warning.
+#' @details The less frequent reciprocal direction is discarded first. For
+#'   equal positive frequencies, when both directions are individually feasible in the same
+#'   partial DAG, complete both greedy paths, branching at later ties.
+#'   Score complete DAGs before coefficient trimming with Gaussian BIC.
+#'   Within 1e-8 of the maximum score, prefer the path whose first differing
+#'   direction starts at the earlier state name in UTF-8 byte order.
 #' @return A summarized acyclic network structure.
-#' @keywords internal
-rmCyc_sorted <- function(dS) {
-  dS <- rmCyc2(dS)
-  ctypes <- unique(union(dS[, "from"], dS[, "to"]))
-  dS <- dS[order(dS[, "freq"], decreasing = TRUE), ]
-  edge_tune <- logical(nrow(dS))
-  tmp <- data.frame(from = character(), to = character(), freq = numeric())
-  for (e in 1:nrow(dS)) {
-    if ((hasCyc(rbind(tmp, dS[e, ])))) {
-      edge_tune[e] <- FALSE
-    } else {
-      tmp <- rbind(tmp, dS[e, ])
-      edge_tune[e] <- TRUE
-    }
+#' @export
+local_pruning <- function(dS, mem = NULL) with_graph_collation({
+  if (!nrow(dS)) return(dS)
+  votes <- rmCyc2(dS)
+  votes <- votes[order(-votes$freq), , drop = FALSE]
+  states <- sort(unique(enc2utf8(c(votes$from, votes$to))), method = "radix")
+  from <- match(votes$from, states)
+  to <- match(votes$to, states)
+  reverse <- match(paste(to, from), paste(from, to))
+  reach <- diag(TRUE, length(states))
+  best <- -Inf
+  candidates <- list()
+  warned <- FALSE
+  branched <- FALSE
+  tolerance <- 1e-8
+
+  # reach[a,b] includes the zero-length path. Adding u -> v connects every
+  # ancestor of u to every descendant of v.
+  insert <- function(reach, i) {
+    reach[reach[, from[i]], reach[to[i], ]] <- TRUE
+    reach
   }
-  dS[edge_tune, ]
-}
+  walk <- function(i, reach, kept) {
+    while (i <= nrow(votes)) {
+      u <- from[i]
+      v <- to[i]
+      # A branch may already have inserted i when its reverse was scanned.
+      if (!reach[v, u] && !(i %in% kept)) {
+        j <- reverse[i]
+        if (!is.na(j) && j > i && !reach[u, v]) {
+          if (!is.null(mem)) {
+            if (!branched) {
+              mem <<- as.data.frame(mem, check.names = FALSE)
+              if (!all(states %in% names(mem))) stop("Missing state columns in scoring matrix.")
+              branched <<- TRUE
+            }
+            choices <- if (u < v) c(i, j) else c(j, i)
+            for (choice in choices) {
+              walk(i + 1L, insert(reach, choice), c(kept, choice))
+            }
+            return(invisible(NULL))
+          }
+          if (!warned) {
+            warning("Ambiguous reciprocal votes without mem: using greedy edge order.", call. = FALSE)
+            warned <<- TRUE
+          }
+        }
+        reach <- insert(reach, i)
+        kept <- c(kept, i)
+      }
+      i <- i + 1L
+    }
+    if (!branched) return(kept)
+    dag <- bnlearn::empty.graph(names(mem))
+    bnlearn::arcs(dag) <- as.matrix(votes[kept, c("from", "to"), drop = FALSE])
+    score <- as.numeric(bnlearn::score(dag, mem, type = "bic-g"))
+    if (is.na(score) || score == Inf) stop("Invalid Gaussian BIC for a complete candidate DAG.")
+    # Visit paths in canonical order. A later candidate with an equal or
+    # lower score than an earlier record can never win.
+    if (score > best) {
+      best <<- score
+      candidates <<- Filter(function(x) x$score >= best - tolerance, candidates)
+      candidates[[length(candidates) + 1L]] <<- list(score = score, kept = kept)
+    }
+    invisible(NULL)
+  }
+  kept <- walk(1L, reach, integer())
+  if (branched) {
+    if (!length(candidates)) stop("All complete candidate DAGs have Gaussian BIC of -Inf.")
+    kept <- candidates[[1L]]$kept
+  }
+  votes[kept, , drop = FALSE]
+})
 
 #' Test a network for cycles
 #'
@@ -515,21 +390,19 @@ hasCyc <- function(dS) {
 #' @export
 #'
 bootstrap_index <- function(meta, bootstrap_times, resampling_fraction) {
-  celltype <- names(table(meta))
-  index <- list(NULL)
-  for (j in 1:bootstrap_times) {
-    index[[j]] <- NA
-    for (i in 1:length(table(meta))) {
-      tmp <- which(meta == celltype[i])
-      index[[j]] <- c(
-        index[[j]],
-        sample(tmp, length(tmp) * resampling_fraction, replace = FALSE)
-      )
-    }
-    index[[j]] <- index[[j]][-1]
-  }
+  draw_state_samples(meta, bootstrap_times, resampling_fraction, min_cells = 0L)
+}
 
-  return(index)
+draw_state_samples <- function(meta, n_sample, fraction, min_cells) {
+  positions <- seq_along(meta)
+  names(positions) <- names(meta)
+  groups <- unname(split(positions, meta, drop = TRUE))
+  sizes <- pmax(min_cells, floor(lengths(groups) * fraction))
+  replicate(n_sample, {
+    unlist(Map(function(cells, size) {
+      cells[sample.int(length(cells), size, replace = FALSE)]
+    }, groups, sizes))
+  }, simplify = FALSE)
 }
 
 #' Combine DAGs across cell samples
@@ -537,10 +410,11 @@ bootstrap_index <- function(meta, bootstrap_times, resampling_fraction) {
 #' Combine the network structures in `dags.smpl` after filtering them by their
 #' numbers of arcs.
 #'
-#' @param dags.smpl A list of network structures returned by `DG_smpl()`.
+#' @param dags.smpl Candidate grids returned by `BNLearning()` in single-cell mode.
 #' @param Emin Minimum number of arcs required for a network to be retained.
 #' @param Emax Maximum number of arcs allowed for a network to be retained.
 #' @param ncores Number of cores used for computation.
+#' @inheritParams local_pruning
 #' @param model_averaging Character string specifying the model-averaging
 #'   strategy: `"joint"` or `"two-tier"`.
 #'
@@ -551,7 +425,8 @@ combineDAGsmpl <- function(
     Emin = NULL,
     Emax = NULL,
     ncores = 64,
-    model_averaging = c("joint", "two-tier")
+    model_averaging = c("joint", "two-tier"),
+    mem = NULL
 ) {
   
   model_averaging <- match.arg(model_averaging)
@@ -600,10 +475,11 @@ combineDAGsmpl <- function(
         return(NULL)
       }
       
-      rmCyc(x)
+      local_pruning(x, mem = mem)
     }
   }
   
+  if (is.null(Efreqs.tmp)) return(data.frame(from = character(), to = character(), freq = numeric()))
   Efreqs.tmp %>%
     dplyr::group_by(from, to) %>%
     dplyr::summarise(freq = sum(freq), .groups = "drop") %>%
@@ -652,84 +528,72 @@ combineDAGs <- function(dags, Emin = NULL, Emax = NULL) {
     tibble::column_to_rownames("edge")
 }
 
-#' Trim a DAG using fitted coefficients
+#' Trim a DAG using relative absolute regression coefficients
 #'
-#' Modify a network structure according to fitted `bn.fit` coefficients.
+#' Fit each state's original parents together. Once a state's parent count
+#' reaches `n_threshold`, retain each edge whose absolute coefficient
+#' is at least `beta_threshold` times the sum of all its parents' absolute
+#' coefficients (excluding the intercept). When none qualify, retain the
+#' strongest parent, breaking exact ties in the input graph's node order.
+#' A root stays a root. If all coefficients are zero, all meet the cutoff.
 #'
-#' @param dat_tmp A matrix of gene expression values across cell types.
-#' @param e A `bn.fit` network structure.
-#' @param min_arc Minimum number of arcs pointing to a node.
-#' @param max_arc Maximum number of arcs pointing to a node.
-#' @param threshold_value Numeric threshold used to filter arcs according to
-#'   fitted coefficients.
+#' @param dat_tmp Numeric feature-by-state matrix or data frame of state means.
+#' @param e A directed acyclic graph of class `bn`, with states as nodes.
+#' @param n_threshold Minimum number of parents that triggers coefficient-based refinement.
+#' @param beta_threshold Minimum share of the total absolute coefficient
+#'   required to retain an incoming edge, between 0 and 1 inclusive.
 #' @param plot Logical; whether to plot the trimmed DAG.
-#'
-#' @return The filtered network structure.
+#' @param trim_from,beta_share_cutoff Former names for `n_threshold` and
+#'   `beta_threshold`, respectively, supported for existing calls.
+#' @return A `bn` graph with the original nodes and the retained directed edges.
 #' @export
-trimDAG <- function(
-  dat_tmp,
-  e,
-  min_arc = 2,
-  max_arc = 4,
-  threshold_value = 0.9,
-  plot = TRUE
-) {
-  ref <- bnlearn::bn.fit(e, dat_tmp)
-  celltype <- names(ref)
-  arc_modified <- bnlearn::arcs(ref)
-
-  # cutoff & min
-  for (i in celltype) {
-    cut_off <- sum(abs(unlist(ref[[i]][4])[-1])) * (1 - threshold_value)
-    if (length(unlist(ref[[i]][4])[-1]) == 0) {
-      i <- i
-    } else if (length(unlist(ref[[i]][4])) < (min_arc + 2)) {
-      i <- i
-    } else {
-      for (j in 1:length(unlist(ref[[i]][4])[-1])) {
-        if (abs(unlist(ref[[i]][4])[-1])[j] < cut_off) {
-          tmp <- strsplit(
-            names(unlist(ref[[i]][4])[-1])[j],
-            split = "coefficients."
-          )[[1]][2]
-          target <- intersect(
-            which(arc_modified[, "to"] == i),
-            which(arc_modified[, "from"] == tmp)
-          )
-          arc_modified <- arc_modified[-target, ]
-        }
+trimDAG <- function(dat_tmp, e, n_threshold = 2L,
+                    beta_threshold = 0.3, plot = TRUE,
+                    trim_from = NULL, beta_share_cutoff = NULL) {
+  if (!missing(trim_from)) {
+    if (!missing(n_threshold)) stop("Supply only one of n_threshold and trim_from.")
+    n_threshold <- trim_from
+  }
+  if (!missing(beta_share_cutoff)) {
+    if (!missing(beta_threshold)) stop("Supply only one of beta_threshold and beta_share_cutoff.")
+    beta_threshold <- beta_share_cutoff
+  }
+  if (!is.numeric(n_threshold) || length(n_threshold) != 1L ||
+      !is.finite(n_threshold) || n_threshold < 1 ||
+      n_threshold != floor(n_threshold)) {
+    stop("n_threshold must be a positive integer.")
+  }
+  if (!is.numeric(beta_threshold) || length(beta_threshold) != 1L ||
+      !is.finite(beta_threshold) || beta_threshold < 0 || beta_threshold > 1) {
+    stop("beta_threshold must be a number between 0 and 1.")
+  }
+  if (!is.logical(plot) || length(plot) != 1L || is.na(plot)) {
+    stop("plot must be TRUE or FALSE.")
+  }
+  nodes <- bnlearn::nodes(e)
+  edges <- bnlearn::arcs(e)
+  if (nrow(edges)) {
+    fit <- bnlearn::bn.fit(e, as.data.frame(dat_tmp, check.names = FALSE))
+    keep <- rep(TRUE, nrow(edges))
+    for (child in nodes) {
+      idx <- which(edges[, "to"] == child)
+      if (!length(idx) || length(idx) < n_threshold) next
+      beta <- abs(fit[[child]]$coefficients[-1L])
+      parents <- edges[idx, "from"]
+      if (!setequal(names(beta), parents) || any(!is.finite(beta))) {
+        stop("Cannot prune ", child, ": expected a finite fitted slope for every parent.")
+      }
+      keep[idx] <- beta[parents] >= beta_threshold * sum(beta)
+      if (!any(keep[idx])) {
+        tied <- parents[beta[parents] == max(beta)]
+        strongest <- nodes[nodes %in% tied][1L]
+        keep[idx[match(strongest, parents)]] <- TRUE
       }
     }
+    bnlearn::arcs(e) <- edges[keep, , drop = FALSE]
   }
-  bnlearn::arcs(e) <- arc_modified
-  ref <- bnlearn::bn.fit(e, dat_tmp)
-
-  # max
-  for (i in celltype) {
-    if (length(unlist(ref[[i]][4])[-1]) > max_arc) {
-      cut_off <- as.numeric(sort(abs(unlist(ref[[i]][4])[-1]), decreasing = T)[
-        max_arc
-      ])
-      for (j in 1:length(unlist(ref[[i]][4])[-1])) {
-        if (abs(unlist(ref[[i]][4])[-1])[j] < cut_off) {
-          tmp <- strsplit(
-            names(unlist(ref[[i]][4])[-1])[j],
-            split = "coefficients."
-          )[[1]][2]
-          target <- intersect(
-            which(arc_modified[, "to"] == i),
-            which(arc_modified[, "from"] == tmp)
-          )
-          arc_modified <- arc_modified[-target, ]
-        }
-      }
-    }
-  }
-  bnlearn::arcs(e) <- arc_modified
-  if (plot) {
-    bnlearn::graphviz.plot(e, shape = "ellipse")
-  }
-  return(e)
+  if (plot) bnlearn::graphviz.plot(e, shape = "ellipse")
+  e
 }
 
 #' Remove cycles using graph layout
@@ -796,32 +660,6 @@ norm_mat <- function(N) {
   return(M)
 }
 
-#' Remove cycles
-#'
-#' Remove cycles according to the hierarchical structure and network matrix.
-#'
-#' @param dS A summarized network structure.
-#' @param method Character string specifying the cycle-removal method.
-#'
-#' @return A summarized network structure with cycles removed.
-#' @export
-rmCyc <- function(dS, method = "sorted") {
-  if (method == "sorted") {
-    return(rmCyc_sorted(dS))
-  }
-  tmp <- dS %>% rmCyc2()
-  dS.fltr <- tmp %>% rmCycL()
-  edge_rev <- dS.fltr %>%
-    dplyr::mutate(edge_rev = paste0(to, "~", from)) %>%
-    .$edge_rev
-  edge_tune <- setdiff(rownames(dS), rownames(tmp)) %>%
-    setdiff(., edge_rev) %>%
-    union(., rownames(dS.fltr))
-  dS.tune <- dS[edge_tune, ]
-  dS.tune
-}
-
-
 #' Generate edge set
 #'
 #' @param fromSet Character vector of starting nodes.
@@ -860,7 +698,7 @@ gem2mem <- function(gem = NULL, meta = NULL, FUN = c("mean", "median")) {
     rownames(mem) <- rownames(gem)
     for (c in celltype) {
       if (FUN == "mean") {
-        mem[, c] <- rowMeans(gem[, meta == c])
+        mem[, c] <- Matrix::rowMeans(gem[, meta == c, drop = FALSE])
       } else if (FUN == "median") {
         mem[, c] <- matrixStats::rowMedians(gem[, meta == c])
       }
@@ -929,7 +767,7 @@ df2mat <- function(DAG, ctypes = NULL) {
   if (class(DAG)[[1]] != "data.frame") {
     DAG <- DAG %>%
       as.data.frame() %>%
-      mutate(freq = 1)
+      dplyr::mutate(freq = 1)
   }
   DAG.dm <- tidyr::spread(DAG, key = to, value = freq) %>%
     tibble::remove_rownames() %>%

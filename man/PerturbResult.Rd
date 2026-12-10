@@ -5,13 +5,13 @@
 \title{Calculate graph coefficients after gene perturbation}
 \usage{
 PerturbResult(
-  net_struc,
+  dag,
   data,
   meta = NULL,
-  index = NULL,
+  resampling_fraction = 0.3,
   n_sample = 1,
   n_permutation = 1,
-  perturb_ratio = 0,
+  perturb = "KO",
   mode = "single_cell",
   perturbation = "single_feature",
   ncores = 1,
@@ -22,54 +22,71 @@ PerturbResult(
   save_dir = NULL,
   group.by = "celltype",
   assay = "RNA",
-  layer = "data",
+  layer = NULL,
   genes = NULL,
   perturb_value = 0,
   n_propagation = 3,
   alpha = 10,
-  filter_links = TRUE,
   overwrite = FALSE,
   n_pca_dims = 50,
-  k = NULL,
   bagging_number = 20,
   n_jobs = -1,
-  base_GRN = NULL,
+  grn_prior = NULL,
   counts_layer = "counts",
-  embedding = "umap",
+  embedding = NULL,
   features = NULL,
-  ...
+  ...,
+  perturb_ratio,
+  base_GRN,
+  net_struc,
+  ref_GRN,
+  threshold_number = NULL,
+  grn = NULL,
+  dist_metric = "diff_mean",
+  metric
 )
 }
 \arguments{
-\item{net_struc}{A \code{bn.fit} network structure.}
+\item{dag}{Cell-state DAG supplied as a \code{bnlearn} network structure.}
 
 \item{data}{A data frame or Seurat object containing expression data.}
 
-\item{meta}{A character or factor vector of cell-type labels corresponding to
-the columns of \code{data} in single-cell mode.}
+\item{meta}{Cell-state labels for single-feature, single-cell mode. A named
+vector is matched to expression columns by cell ID. An unnamed vector
+follows expression column order. With a Seurat object, omitted labels
+are taken from its \code{group.by} column.}
 
-\item{index}{A list of column indices, one element per cell sample.}
+\item{resampling_fraction}{Fraction of cells drawn without replacement per
+state and sample (default 0.3, rounded down with at least one per state).
+Used for GRN-free single-cell effects. Set the R seed before calling to
+reproduce the cell samples.}
 
-\item{n_sample}{Number of cell samples.}
+\item{n_sample}{Number of independent cell samples for GRN-free single-cell
+effects. The reference and all perturbations within a sample share cells.}
 
 \item{n_permutation}{Number of random permutations per cell sample when
-\code{perturb_ratio = "permutation"}. Ratio perturbation and deletion each
+\code{perturb = "permutation"}. Ratio perturbation and deletion each
 produce one perturbation result per cell sample.}
 
-\item{perturb_ratio}{A non-negative numeric scalar by which expression of
+\item{perturb}{A non-negative numeric scalar by which expression of
 the perturbed feature is multiplied, \code{"deletion"} to remove each feature
 in turn, or \code{"permutation"} to randomly permute each feature across cells.
-A value of \code{0} performs zeroing, values between \code{0} and \code{1}
-perform knockdown, and values greater than \code{1} perform knockup.}
+A value of \code{0} performs zeroing, values between \code{0} and \code{1} perform
+knockdown, and values greater than \code{1} perform knockup. The names
+\code{"KO"}, \code{"knockup"}, and \code{"knockdown"} select ratios 0, 2, and 0.5.
+GRN mode overrides this setting and uses KO (zeroing).}
 
 \item{mode}{Character string specifying the input data mode:
 \code{"single_cell"} or \code{"bulk"}.}
 
 \item{perturbation}{Character string specifying the perturbation mode:
 \code{"single_feature"} for GRN-free perturbation or \code{"GRN"} for
-CellOracle-based GRN perturbation.}
+CellOracle propagation for regulators selected from the Oracle TF dictionary
+and present on both gene axes, and single-feature zeroing for the other genes. Both groups use the same
+full-cell reference and effect metric. An explicit mode takes precedence.}
 
-\item{ncores}{Number of cores used for parallel computation.}
+\item{ncores}{Number of cores for coefficient fits. Permutations are drawn
+on the calling R process so a fixed seed also works across worker counts.}
 
 \item{verbal}{Logical; whether to print progress messages.}
 
@@ -78,7 +95,7 @@ replacement. It is not used by ratio perturbation or deletion.}
 
 \item{oracle}{A CellOracle Oracle object or file path used in GRN mode.}
 
-\item{links}{A CellOracle Links object or file path used in GRN mode.}
+\item{links}{A CellOracle Links object or file path with saved per-state edges.}
 
 \item{save_dir}{Directory for CellOracle and intermediate SCM results.}
 
@@ -86,47 +103,66 @@ replacement. It is not used by ratio perturbation or deletion.}
 
 \item{assay}{Assay used for SCM calculation in GRN mode.}
 
-\item{layer}{Expression layer used for SCM calculation in GRN mode.}
+\item{layer}{Seurat expression layer. GRN mode defaults to the assay default;
+single-feature mode uses \code{"data"}. When learning from a prior, both the
+reference and the name-aligned KO start from the selected layer.}
 
-\item{genes}{Genes to perturb in GRN mode; \code{NULL} uses all available
-regulatory genes.}
+\item{genes}{Optional genes to perturb in GRN mode, in the requested order.
+By default, perturb every gene in the selected expression layer.}
 
-\item{perturb_value}{Target expression value passed to CellOracle in GRN
-mode.}
+\item{perturb_value}{Legacy argument. GRN mode always sets the target to zero.}
 
 \item{n_propagation}{Number of CellOracle propagation steps.}
 
 \item{alpha}{Ridge coefficient used by CellOracle.}
 
-\item{filter_links}{Logical; whether to filter the CellOracle Links object.}
-
 \item{overwrite}{Logical; whether to overwrite cached SCM results.}
 
-\item{n_pca_dims}{Number of principal components used for KNN imputation.}
-
-\item{k}{Number of nearest neighbours.}
+\item{n_pca_dims}{Number of principal components used by CellOracle to select neighbouring cells.}
 
 \item{bagging_number}{Number of bagging estimators.}
 
 \item{n_jobs}{Number of CPU cores used by CellOracle.}
 
-\item{base_GRN}{Base GRN used when \code{oracle} or \code{links} is \code{NULL}.}
+\item{grn_prior}{Optional regulatory prior for learning a CellOracle model.
+Supplying a prior or a matching Oracle and Links pair selects GRN KO
+when \code{perturbation} is omitted.}
 
 \item{counts_layer}{Raw-count layer used to build the CellOracle object.}
 
-\item{embedding}{Seurat dimensional reduction used by CellOracle.}
+\item{embedding}{Stored Seurat reduction, or \code{NULL} to use UMAP when
+available and two expression PCs otherwise.}
 
-\item{features}{Genes used when building the CellOracle object.}
+\item{features}{Genes used when learning a GRN. By default, take the
+intersection of the expression layer and the target rows of the prior.}
 
 \item{...}{Additional arguments passed to \code{GRNPerturbResult()} in GRN mode.}
+
+\item{perturb_ratio}{Previous name of \code{perturb}.}
+
+\item{net_struc}{Previous name of \code{dag}.}
+
+\item{ref_GRN, base_GRN}{Previous names of \code{grn_prior}.}
+
+\item{threshold_number}{Maximum number of edges per state when learning
+Links from a prior. \code{NULL} uses the CellOracle default.}
+
+\item{grn}{Optional CellOracle training specification from \code{ref_grn()}.}
+
+\item{dist_metric}{Metric used to score every gene and edge: \code{"diff_mean"}
+(default), \code{"W1"}, \code{"W2"}, \code{"energy"}, or \code{"mmd"}. See \code{\link[=EffectMatrix]{EffectMatrix()}}.}
+
+\item{metric}{Alias for \code{dist_metric}. Supply at most one.}
 }
 \value{
-A list containing reference and perturbed graph coefficients.
+A list containing the reference and perturbed coefficients, the
+gene-by-edge data frame \code{effects}, the selected \code{dist_metric}, and a
+named vector \code{gene_method} identifying the perturbation used for each gene.
 }
 \description{
 \code{PerturbResult()} calculates graph coefficients from reference and perturbed
 expression data. By default, each gene is perturbed in turn by multiplying
-its expression by \code{perturb_ratio}. Use \code{perturb_ratio = "deletion"} for
-feature deletion or \code{perturb_ratio = "permutation"} for random permutation
+its expression by the ratio selected with \code{perturb}. Use \code{perturb = "deletion"} for
+feature deletion or \code{perturb = "permutation"} for random permutation
 across cells.
 }

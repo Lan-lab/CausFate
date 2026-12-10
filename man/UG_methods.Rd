@@ -4,22 +4,21 @@
 \alias{UG_methods}
 \title{Learn an undirected graph}
 \usage{
-UG_methods(mem, param = 0.2, plot = FALSE, weight = FALSE, ugMethod = "cmi2ni")
+UG_methods(mem, param = 0.2, plot = FALSE, weight = FALSE, ugMethod = "slopcor")
 }
 \arguments{
 \item{mem}{A data matrix with genes in rows and cell types in columns.}
 
-\item{param}{Numeric tuning parameter for the undirected-graph method,
-generally ranging from 0 to 1.}
+\item{param}{SLOPcor edge density in [0, 1] or a positive CMI2NI threshold.}
 
 \item{plot}{Logical; whether to plot the learned graph.}
 
 \item{weight}{Logical; whether to display edge weights in the plot.}
 
-\item{ugMethod}{Character string specifying the undirected-graph method.}
+\item{ugMethod}{Skeleton method: \code{"slopcor"} (default) or \code{"cmi2ni"}.}
 }
 \value{
-The result returned by the selected undirected-graph method.
+A data frame of undirected edges with columns node1, node2 and strength.
 }
 \description{
 Use an undirected-graph algorithm to identify connections between nodes.

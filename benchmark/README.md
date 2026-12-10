@@ -1,41 +1,48 @@
-# Benchmark workflows
+# Network reconstruction examples
 
-## CausFate simulation
+## Fit a Gaussian example
 
-After installing CausFate, run from the repository root:
+Install CausFate from this checkout, then run the following commands from the repository root. The first command generates a three-state tree, fits a CausFate network and plots it alongside the known reference.
 
 ```sh
 Rscript benchmark/simulation_causfate.R
-# Root-free reconstruction
-CAUSFATE_ROOT=none Rscript benchmark/simulation_causfate.R
+CAUSFATE_ROOT=none Rscript benchmark/simulation_causfate.R Tree_3
+CAUSFATE_SKELETON=cmi2ni Rscript benchmark/simulation_causfate.R Dense_5
+Rscript benchmark/simulation_causfate.R all
 ```
 
-The example covers 3–9 nodes and disconnected, sparse, tree and dense
-reference networks.
+Choose a graph ID such as `Sparse_5`, `Tree_5`, `Dense_5` or `Disconnected_5`. Each family supports 3–9 states. The script generates Gaussian expression values and transition labels with the public generator and its reference edge table. A transition cell receives the state of the endpoint with the larger mixture weight. The disconnected graphs serve as additional edge-free controls. The manuscript's continuous and count-based simulation inputs, their fingerprints and generation instructions are in [reproduction/simulations](../reproduction/simulations/).
 
-Default settings: 20 resamples, resampling fraction 0.2, skeleton
-thresholds 0.05–0.15 in steps of 0.01, no edge-count filtering, pruning
-threshold 0.8, and at most two parents per node.
+The example keeps all 500 simulated features in generator order and sets A as the root by default. It uses seed 42, ten draws with replacement at each state's original size, 20 SLOPcor skeleton densities (0.05–1), and hill climbing. CMI2NI uses 20 thresholds (0.05–0.24). All 200 candidates contribute to the joint edge count. `local_pruning()` resolves ambiguous reciprocal votes on the full-data state means. `trimDAG()` refines states with at least two parents using a coefficient-share cutoff of 0.3.
 
-## Other methods
+Each run writes a two-page PDF and an RDS with the reference and learned `bn` graphs. Candidate grids are cached by package version, skeleton, root, seed and case. Files go under `benchmark/results/` by default. Set `CAUSFATE_OUTPUT_DIR` to choose another directory.
 
-Source `benchmark/benchmark_functions.R` to access the comparator functions.
-The Python scripts are `notears_root.py`, `golem_root.py` and
-`dag_gnn_root.py`. Each supports `--help` and `--root none`.
+## Fit other methods
 
-### Requirements
+Source `benchmark/benchmark_functions.R` in R. Each comparator takes a numeric table with features in rows and states in columns. Pass a state name as `root` to forbid incoming edges to that state, or `NULL` to learn without a root constraint.
 
-- NOTEARS: `numpy`, `pandas`, `scipy`, `networkx`.
-- GOLEM and DAG-GNN: the above packages plus `torch` and `gcastle`.
-- PC-stable: `bnlearn`.
-- FGES: `causalDisco`, `caugi`, `rJava`, and Tetrad.
+```r
+source("benchmark/benchmark_functions.R")
+sim <- generateSimulationData(3, "tree")
+expression <- SeuratObject::LayerData(sim$Seurat_obj, assay = "RNA", layer = "data")
+mem <- causfate::gem2mem(expression, sim$Seurat_obj$celltype, "mean")
 
-### PC-stable output
+classical <- benchmarkNets(mem, root = "A")    # MMHC, RSMAX2 and H2PC
+pc_fges <- benchmarkPCFGES(mem, root = "A")    # PC-stable and FGES
+attr(pc_fges, "status")
+attr(pc_fges, "errors")
+```
 
-`pcExtensionOrRaw()` uses `bnlearn::cextend()` to obtain a DAG. When a
-consistent extension cannot be found, it returns the raw partially directed
-graph and records the reason in `pc_extension_error`. The
-`pc_output_type` attribute identifies the selected output.
+PC-stable uses bnlearn's Fisher Z test at `alpha = 0.05`. It returns a DAG extension when one exists. Otherwise it retains the raw partially directed graph and records the reason in `pc_extension_error`. In this representation, `nrow(bnlearn::arcs(net))` counts two directional records for each unresolved adjacency. [bnlearn](https://www.bnlearn.com/)
 
-For directional edge counting, use `nrow(bnlearn::arcs(net))`: an unresolved
-adjacency is represented by two records, A→B and B→A.
+The FGES wrapper targets causalDisco 1.2.1 with Tetrad 7.6.10, a SEM-BIC penalty discount of 2, JDK 21 or later, and the R packages caugi and rJava. Install Tetrad with `causalDisco::install_tetrad()` and run `configureTetrad()` before calling the wrapper. With its default `continue_on_error = TRUE`, `benchmarkPCFGES()` records each method's error and returns the other method's result when available. [causalDisco](https://github.com/disco-coders/causalDisco)
+
+The three Python entry points read a numeric CSV with one header per state. Each accepts `--input`, `--output-dir`, and `--root` (a state name or `none`). See the script's `--help` for fitting options. NOTEARS uses NumPy, pandas, SciPy and NetworkX. GOLEM and DAG-GNN also use PyTorch and gCastle 1.0.4. The adapters add an optional mask on incoming root edges during fitting. The NOTEARS solver follows the linear implementation by Zheng and colleagues. The GOLEM and DAG-GNN adapters build on the corresponding gCastle models. [NOTEARS](https://github.com/xunzheng/notears) · [gCastle 1.0.4](https://pypi.org/project/gcastle/1.0.4/) · [adapter license](LICENSE-APACHE-2.0.txt)
+
+```r
+python <- configureGradientBenchmark(Sys.which("python"), "benchmark")
+gradient <- benchmarkGradientNets(
+  mem, root = "A", python = python$python, script_dir = python$script_dir,
+  output_dir = file.path("benchmark", "results", "gradient", "Tree_3")
+)
+```

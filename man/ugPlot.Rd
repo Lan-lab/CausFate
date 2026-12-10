@@ -4,7 +4,7 @@
 \alias{ugPlot}
 \title{Plot an undirected graph}
 \usage{
-ugPlot(ug, weight = FALSE, ...)
+ugPlot(ug, weight = FALSE, ..., nodes = NULL)
 }
 \arguments{
 \item{ug}{A data frame containing \code{node1}, \code{node2}, and optionally \code{strength}
@@ -13,6 +13,8 @@ columns.}
 \item{weight}{Logical; whether to display edge weights.}
 
 \item{...}{Additional arguments passed to \code{plot()}.}
+
+\item{nodes}{Optional names of all states, including isolated states.}
 }
 \value{
 The plotted graph, invisibly.

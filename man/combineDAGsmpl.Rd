@@ -9,11 +9,12 @@ combineDAGsmpl(
   Emin = NULL,
   Emax = NULL,
   ncores = 64,
-  model_averaging = c("joint", "two-tier")
+  model_averaging = c("joint", "two-tier"),
+  mem = NULL
 )
 }
 \arguments{
-\item{dags.smpl}{A list of network structures returned by \code{DG_smpl()}.}
+\item{dags.smpl}{Candidate grids returned by \code{BNLearning()} in single-cell mode.}
 
 \item{Emin}{Minimum number of arcs required for a network to be retained.}
 
@@ -23,6 +24,10 @@ combineDAGsmpl(
 
 \item{model_averaging}{Character string specifying the model-averaging
 strategy: \code{"joint"} or \code{"two-tier"}.}
+
+\item{mem}{Full unsampled learning-feature-by-state means, or the full
+learning matrix in bulk mode. Without data, an ambiguous reciprocal pair
+uses the legacy greedy edge order and emits a warning.}
 }
 \value{
 A data frame containing the summarized network structure.

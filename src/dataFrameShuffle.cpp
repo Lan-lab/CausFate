@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <random>
 
-//' @useDynLib causfate
+//' @useDynLib causfate, .registration=TRUE
 
 // [[Rcpp::export]]
 Rcpp::DataFrame dataFrameShuffle(Rcpp::DataFrame df)

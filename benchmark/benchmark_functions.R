@@ -1,299 +1,59 @@
-str2arc <- function(arc_list, sep = "~") {
-  if (is.null(arc_list)) return(data.frame(from = character(), to = character()))
-  do.call(rbind, lapply(strsplit(arc_list, sep, fixed = TRUE), function(x) {
-    if (length(x) != 2L) stop("Invalid arc specification: ", paste(x, collapse = sep))
-    data.frame(
-      from = x[1],
-      to = strsplit(x[2], "", fixed = TRUE)[[1]],
-      stringsAsFactors = FALSE
-    )
-  }))
-}
+# Generate the same Gaussian expression matrix and state labels as the
+# simulation notebook. The additional disconnected controls have no edges.
+generateSimulationData <- function(n_nodes, data_type, seed = 42L,
+                                   simulation_dir = file.path("reproduction", "simulations")) {
+  families <- c(discrete = "Disconnected", disconnected = "Disconnected",
+                sparse = "Sparse", tree = "Tree", dense = "Dense")
+  stopifnot(length(n_nodes) == 1L, n_nodes %in% 3:9,
+            length(data_type) == 1L, data_type %in% names(families))
+  id <- paste(families[[data_type]], n_nodes, sep = "_")
+  reference <- utils::read.csv(file.path(simulation_dir, "reference_edges.csv"))
+  edges <- reference[reference$id == id, c("from", "to"), drop = FALSE]
+  if (!nrow(edges) && families[[data_type]] != "Disconnected") stop("Missing reference for ", id)
+  source(file.path(simulation_dir, "gaussian.R"), local = TRUE)
+  sim <- gaussian_graph(id, edges, seed = seed)
+  ref <- bnlearn::empty.graph(sim$nodes)
+  if (nrow(edges)) bnlearn::arcs(ref) <- as.matrix(edges)
 
-generateBayesianParams <- function(ref_net, intercept_coef = 5, parent_coef = 2, sd = 1) {
-  node_names <- bnlearn::nodes(ref_net)
-  out <- lapply(node_names, function(node) {
-    parents <- bnlearn::parents(ref_net, node)
-    coef <- c(
-      as.integer(stats::runif(1) * 10 * intercept_coef) / 10,
-      vapply(
-        parents,
-        function(x) as.integer(stats::runif(1) * 10 * parent_coef) / 10,
-        numeric(1)
-      )
-    )
-    names(coef) <- c("(Intercept)", parents)
-    list(coef = coef, sd = as.integer(stats::runif(1) * 10 * sd) / 10)
-  })
-  names(out) <- node_names
-  out
-}
-
-generateExpressionSeurat <- function(
-    ref_net,
-    n_feature = 500,
-    n_node_smpl = 50,
-    n_edge_smpl = 100,
-    edge_span = 1.1
-) {
-  node_names <- bnlearn::nodes(ref_net)
-  
-  expressions <- lapply(seq_len(n_feature), function(i) {
-    fitted <- bnlearn::custom.fit(
-      ref_net,
-      dist = generateBayesianParams(ref_net)
-    )
-    as.matrix(bnlearn::rbn(fitted, n = n_node_smpl))
-  })
-  
-  data <- do.call(cbind, lapply(seq_len(n_node_smpl), function(i) {
-    t(vapply(
-      expressions,
-      function(x) x[i, node_names],
-      numeric(length(node_names))
-    ))
-  }))
-  
-  meta_nodes <- rep(node_names, times = n_node_smpl)
-  meta <- meta_nodes
-  ref_arcs <- bnlearn::arcs(ref_net)
-  
-  if (nrow(ref_arcs) > 0) {
-    for (i in seq_len(nrow(ref_arcs))) {
-      df_a <- data[
-        ,
-        sample(
-          which(meta_nodes == ref_arcs[i, 1]),
-          n_edge_smpl,
-          replace = TRUE
-        ),
-        drop = FALSE
-      ]
-      
-      df_b <- data[
-        ,
-        sample(
-          which(meta_nodes == ref_arcs[i, 2]),
-          n_edge_smpl,
-          replace = TRUE
-        ),
-        drop = FALSE
-      ]
-      
-      frac <- stats::runif(
-        n_edge_smpl,
-        min = -(edge_span - 1) / 2,
-        max = 1 + (edge_span - 1) / 2
-      )
-      
-      edge_data <- vapply(seq_len(n_edge_smpl), function(j) {
-        df_a[, j] * frac[j] + df_b[, j] * (1 - frac[j])
-      }, numeric(n_feature))
-      
-      data <- cbind(data, edge_data)
-      meta <- c(
-        meta,
-        ifelse(frac < 0.5, ref_arcs[i, 1], ref_arcs[i, 2])
-      )
-    }
-  }
-  
-  rownames(data) <- paste0("Gene_", seq_len(n_feature))
-  colnames(data) <- paste0("Cell_", seq_len(ncol(data)))
-  
-  seu <- Seurat::CreateSeuratObject(
-    counts = data,
-    data = data,
-    meta.data = data.frame(
-      celltype = meta,
-      row.names = colnames(data)
-    )
+  # Signed continuous expression is already on the analysis scale.
+  assay <- SeuratObject::CreateAssayObject(data = sim$x)
+  seu <- SeuratObject::CreateSeuratObject(
+    counts = assay, meta.data = data.frame(celltype = sim$labels, row.names = colnames(sim$x))
   )
-  
-  seu <- Seurat::ScaleData(seu, verbose = FALSE)
-  seu <- Seurat::FindVariableFeatures(seu, verbose = FALSE)
-  seu[["RNA"]] <- methods::as(seu[["RNA"]], "Assay")
-  seu
+  list(Seurat_obj = seu, ref_net = ref)
 }
 
-getSimulationArcs <- function(n_nodes, data_type) {
-  if (data_type == "discrete") return(NULL)
-  
-  arcs <- list(
-    sparse = list(
-      `3` = c("A~B"),
-      `4` = c("A~B"),
-      `5` = c("A~B", "A~C"),
-      `6` = c("A~B", "A~C", "B~D"),
-      `7` = c("A~B", "A~C", "B~D", "C~E"),
-      `8` = c("A~B", "A~C", "B~D", "C~E", "B~F"),
-      `9` = c("A~B", "A~C", "B~D", "C~E", "B~F", "C~G")
-    ),
-    tree = list(
-      `3` = c("A~B", "A~C"),
-      `4` = c("A~B", "A~C", "B~D"),
-      `5` = c("A~B", "A~C", "B~D", "C~E"),
-      `6` = c("A~B", "A~C", "B~D", "C~E", "B~F"),
-      `7` = c("A~B", "A~C", "B~D", "C~E", "B~F", "C~G"),
-      `8` = c("A~B", "A~C", "B~D", "C~E", "B~F", "C~G", "E~H"),
-      `9` = c("A~B", "A~C", "B~D", "C~E", "B~F", "C~G", "E~H", "G~I")
-    ),
-    dense = list(
-      `3` = c(
-        "A~B",
-        "B~C",
-        "A~C"
-      ),
-      `4` = c(
-        "A~B",
-        "B~C",
-        "B~D",
-        "A~C",
-        "A~D"
-      ),
-      `5` = c(
-        "A~B",
-        "A~C",
-        "B~D",
-        "C~E",
-        "A~D",
-        "A~E"
-      ),
-      `6` = c(
-        "A~BDEF",
-        "A~C",
-        "B~D",
-        "C~E",
-        "B~F"
-      ),
-      `7` = c(
-        "A~B",
-        "A~C",
-        "B~DF",
-        "C~EG",
-        "A~DFEG"
-      ),
-      `8` = c(
-        "A~B",
-        "A~C",
-        "B~D",
-        "C~E",
-        "B~F",
-        "C~G",
-        "E~H",
-        "A~DEFG"
-      ),
-      `9` = c(
-        "A~B",
-        "A~C",
-        "B~D",
-        "C~E",
-        "B~F",
-        "C~G",
-        "E~H",
-        "G~I",
-        "A~DEFG"
-      )
-    )
-  )
-  
-  if (!data_type %in% names(arcs)) {
-    stop("Unknown data_type: ", data_type)
-  }
-  
-  out <- arcs[[data_type]][[as.character(n_nodes)]]
-  
-  if (is.null(out)) {
-    stop(
-      "No simulation structure for n_nodes = ",
-      n_nodes,
-      ", data_type = ",
-      data_type
-    )
-  }
-  
-  out
+buildCausFateNet <- function(dag_smpl, node_names, freq_cutoff = NULL, mem) {
+  votes <- causfate::combineDAGsmpl(dag_smpl, ncores = 1, model_averaging = "joint")
+  if (!is.null(freq_cutoff)) votes <- votes[votes$freq > freq_cutoff, , drop = FALSE]
+  kept <- causfate::local_pruning(votes, mem = mem)
+  causfate::df2bn(kept, node_names = node_names, plot = FALSE)
 }
 
-generateSimulationData <- function(n_nodes, data_type, seed = 42) {
-  node_names <- LETTERS[seq_len(n_nodes)]
-  ref <- bnlearn::empty.graph(node_names)
-  arc_short <- getSimulationArcs(n_nodes, data_type)
-  
-  if (!is.null(arc_short)) {
-    bnlearn::arcs(ref) <- str2arc(arc_short)
+fitSimulationGraph <- function(sim, cache_dir, id, root, seed, overwrite, ugMethod) {
+  seu <- sim$Seurat_obj
+  x <- SeuratObject::LayerData(seu, assay = "RNA", layer = "data")
+  mem <- causfate::gem2mem(x, seu$celltype, "mean")
+  settings <- list(root = root, seed = seed, ugMethod = ugMethod, N_smpl = 10L,
+                   resampling_fraction = 1, n_features = NULL, params = NULL,
+                   dagMethod = "hc", ncores = 1L, mode = "single_cell")
+  root_tag <- if (is.null(root)) "root-free" else paste0("root-", root)
+  cache_dir <- file.path(cache_dir, paste0("v", utils::packageVersion("causfate")),
+                         ugMethod, root_tag, paste0("seed-", seed))
+  dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+  cache_file <- file.path(cache_dir, paste0(id, ".rds"))
+  if (file.exists(cache_file) && !overwrite) {
+    candidates <- readRDS(cache_file)
+  } else {
+    candidates <- do.call(causfate::BNLearning, c(list(dat = seu), settings))
+    tmp <- tempfile(tmpdir = cache_dir)
+    on.exit(unlink(tmp), add = TRUE)
+    saveRDS(candidates, tmp)
+    if (!file.rename(tmp, cache_file)) stop("Could not store candidate graphs in ", cache_file)
   }
-  
-  set.seed(seed)
-  edge_span <- if (data_type == "dense") 1.1 else 1.2
-  
-  list(
-    Seurat_obj = generateExpressionSeurat(
-      ref,
-      edge_span = edge_span
-    ),
-    ref_net = ref
-  )
-}
-
-getSimulationConfig <- function(n_nodes, data_type) {
-  cfg <- list(
-    params = seq(0.05, 0.15, 0.01),
-    N_smpl = 20,
-    freq_cutoff = NULL,
-    trim_threshold = 0.8,
-    max_arc = 2
-  )
-  cfg
-}
-
-getCachedDagSamples <- function(file, overwrite, run_fun) {
-  if (file.exists(file) && !overwrite) {
-    return(readRDS(file))
-  }
-  
-  dag_smpl <- run_fun()
-  saveRDS(dag_smpl, file)
-  dag_smpl
-}
-
-buildCausFateNet <- function(
-    dag_smpl,
-    node_names,
-    freq_cutoff = NULL
-) {
-  net <- causfate::combineDAGsmpl(
-    dag_smpl,
-    Emin = NULL,
-    Emax = NULL,
-    ncores = 1
-  )
-  
-  if (is.null(net) || nrow(net) == 0) {
-    return(bnlearn::empty.graph(node_names))
-  }
-  
-  if (!is.null(freq_cutoff)) {
-    mat <- causfate::df2mat(net)
-    net <- causfate::mat2df(
-      mat * (mat > freq_cutoff)
-    )
-  }
-  
-  if (is.null(net) || nrow(net) == 0) {
-    return(bnlearn::empty.graph(node_names))
-  }
-  
-  net <- causfate::rmCyc(net)
-  out <- bnlearn::empty.graph(node_names)
-  
-  if (nrow(net) > 0) {
-    edge <- net[, 1:2, drop = FALSE]
-    edge[] <- lapply(edge, as.character)
-    bnlearn::arcs(out) <- edge
-  }
-  
-  out
+  raw <- buildCausFateNet(candidates, bnlearn::nodes(sim$ref_net), mem = mem)
+  dag <- causfate::trimDAG(mem, raw, n_threshold = 2L, beta_threshold = 0.3, plot = FALSE)
+  list(dag = dag, mem = mem, settings = settings, candidates = cache_file)
 }
 
 benchmarkNets <- function(
@@ -564,7 +324,7 @@ pcExtensionOrRaw <- function(pc_cpdag) {
 benchmarkPCFGES <- function(
     mem,
     root = "A",
-    alpha = 0.01,
+    alpha = 0.05,
     ges_lambda = NULL,
     num_cores = 1,
     verbose = FALSE,
@@ -577,11 +337,9 @@ benchmarkPCFGES <- function(
   
   labels <- colnames(X)
   
-  if (is.null(ges_lambda)) {
-    ges_lambda <- 0.5 * log(nrow(X))
-  }
-  
-  penalty_discount <- 2 * ges_lambda / log(nrow(X))
+  # causalDisco 1.2.1 defaults to a SEM-BIC penalty discount of 2.
+  # Explicit lambda values keep their original BIC parameterization.
+  penalty_discount <- if (is.null(ges_lambda)) 2 else 2 * ges_lambda / log(nrow(X))
   
   blacklist <- if (is.null(root)) {
     NULL
@@ -591,16 +349,6 @@ benchmarkPCFGES <- function(
       to = root,
       stringsAsFactors = FALSE
     )
-  }
-  
-  knowledge <- causalDisco::knowledge() |>
-    causalDisco::add_vars(labels)
-  
-  if (!is.null(root)) {
-    knowledge <- knowledge |>
-      causalDisco::add_exogenous(
-        tidyselect::all_of(root)
-      )
   }
   
   cluster <- if (num_cores > 1) {
@@ -632,21 +380,8 @@ benchmarkPCFGES <- function(
         undirected = FALSE
       )
       
-      # Prefer a consistent DAG extension when one exists. cextend() is not
-      # just a plotting conversion: it must preserve the skeleton, existing
-      # arc directions and v-structures while orienting the remaining edges
-      # without introducing directed cycles. An estimated partially directed
-      # graph need not admit such an extension; undirected edges alone are
-      # not a reason for failure. Do not force directions or delete edges to
-      # make this step succeed.
-      # Saved real-data outputs reproduce "no consistent extension" for
-      # IntestD (root-informed and root-free) and HHR (root-free).
-      # Historical fallback figures were generated separately from the raw
-      # PC output. The wrapper now applies the same extension-first fallback
-      # automatically and records pc_output_type / pc_extension_error.
-      # For a raw fallback, draw the raw graph and score its arcs as stored:
-      # an undirected adjacency has two directional records, counted
-      # separately in the benchmark, not two established causal directions.
+      # A raw partially directed graph keeps both directional records for
+      # each unresolved pair when no consistent extension exists.
       dag <- pcExtensionOrRaw(pc_cpdag)
       
       if (
@@ -676,6 +411,16 @@ benchmarkPCFGES <- function(
   
   ges <- tryCatch(
     {
+      knowledge <- causalDisco::knowledge() |>
+        causalDisco::add_vars(labels)
+
+      if (!is.null(root)) {
+        knowledge <- knowledge |>
+          causalDisco::add_exogenous(
+            tidyselect::all_of(root)
+          )
+      }
+
       method <- causalDisco::ges(
         engine = "tetrad",
         score = "sem_bic",
@@ -777,11 +522,15 @@ configureGradientBenchmark <- function(
     )
   }
   
-  python <- normalizePath(
-    path.expand(python),
-    mustWork = TRUE
-  )
-  
+  # Keep the executable inside its virtual environment. Resolving a venv's
+  # python symlink to the base interpreter drops its site-packages.
+  python <- path.expand(python)
+  if (!file.exists(python) && !grepl("[/\\\\]", python)) python <- Sys.which(python)
+  if (!length(python) || !nzchar(python) || file.access(python, 1L) != 0L) {
+    stop("Python executable not found: ", python)
+  }
+  python <- file.path(normalizePath(dirname(python), mustWork = TRUE), basename(python))
+
   script_dir <- normalizePath(
     path.expand(script_dir),
     mustWork = TRUE
@@ -1057,7 +806,7 @@ defaultGradientConfig <- function() {
     "--output-dir",
     shQuote(output_dir),
     "--root",
-    if (is.null(root)) "none" else root,
+    shQuote(if (is.null(root)) "none" else root),
     .gradientArgs(
       method,
       cfg,
@@ -1197,7 +946,7 @@ colorEdges <- function(
       g,
       layout = igraph::layout_in_circle(g),
       vertex.color = node_col[igraph::V(g)$name],
-      vertex.label = NA,
+      vertex.label = igraph::V(g)$name,
       vertex.size = 35,
       vertex.frame.color = "black",
       edge.arrow.size = 0.5,
@@ -1272,13 +1021,7 @@ colorEdges <- function(
   
   graph::nodeRenderInfo(graph) <- list(
     fill = node_col,
-    label = setNames(
-      rep(
-        "",
-        length(node_col)
-      ),
-      names(node_col)
-    )
+    label = setNames(names(node_col), names(node_col))
   )
   
   Rgraphviz::renderGraph(
@@ -1296,77 +1039,17 @@ benchmarkSimulationDataset <- function(
     root = "A",
     seed = 42,
     overwrite = FALSE,
-    gradient_config = defaultGradientConfig()
+    gradient_config = defaultGradientConfig(),
+    ugMethod = c("slopcor", "cmi2ni"),
+    simulation_dir = file.path("reproduction", "simulations")
 ) {
-  sim <- generateSimulationData(
-    n_nodes,
-    data_type,
-    seed
-  )
-  
-  seu <- sim$Seurat_obj
+  ugMethod <- match.arg(ugMethod)
+  dataset <- paste(n_nodes, data_type, sep = "_")
+  sim <- generateSimulationData(n_nodes, data_type, seed, simulation_dir)
+  fitted <- fitSimulationGraph(sim, cache_dir, dataset, root, seed, overwrite, ugMethod)
   ref <- sim$ref_net
-  
-  mem <- causfate::gem2mem(
-    as.data.frame(
-      seu@assays$RNA@data
-    ),
-    seu$celltype,
-    "mean"
-  )
-  
-  cfg <- getSimulationConfig(
-    n_nodes,
-    data_type
-  )
-  
-  dataset <- paste0(
-    n_nodes,
-    "_",
-    data_type
-  )
-  
-  dag_smpl <- getCachedDagSamples(
-    file.path(
-      cache_dir,
-      paste0(
-        dataset,
-        ".rds"
-      )
-    ),
-    overwrite,
-    function() {
-      set.seed(seed)
-      
-      causfate::BNLearning(
-        seu,
-        resampling_fraction = 0.2,
-        N_smpl = cfg$N_smpl,
-        params = cfg$params,
-        root = root,
-        mode = "single_cell",
-        ncores = 1,
-        dagMethod = "hc",
-        ugMethod = "cmi2ni",
-        seed = seed
-      )
-    }
-  )
-  
-  cf <- buildCausFateNet(
-    dag_smpl,
-    bnlearn::nodes(ref),
-    cfg$freq_cutoff
-  )
-  
-  cf <- causfate::trimDAG(
-    mem,
-    cf,
-    threshold_value = cfg$trim_threshold,
-    max_arc = cfg$max_arc,
-    plot = FALSE
-  )
-  
+  mem <- fitted$mem
+
   classical <- benchmarkNets(
     mem,
     root,
@@ -1397,7 +1080,7 @@ benchmarkSimulationDataset <- function(
   
   result <- list(
     ref = ref,
-    CIBER = cf,
+    CausFate = fitted$dag,
     mmhc = classical$mmhc,
     rsmax2 = classical$rsmax2,
     h2pc = classical$h2pc,

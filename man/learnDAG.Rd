@@ -6,57 +6,80 @@
 \usage{
 learnDAG(
   dat,
-  resampling_fraction = 0.3,
+  resampling_fraction = 1,
   N_smpl = 10,
-  params = c(1:100)/100,
+  params = NULL,
   whiteList = NULL,
   blackList = NULL,
   root = NULL,
-  ugMethod = "cmi2ni",
+  ugMethod = "slopcor",
   dagMethod = "hc",
   ncores = 1,
   mode = "single_cell",
-  Emin = 1,
-  Emax = 50
+  Emin = NULL,
+  Emax = NULL,
+  seed = 42,
+  n_features = 2000L,
+  trim = TRUE,
+  plot = FALSE
 )
 }
 \arguments{
-\item{dat}{A Seurat object in single-cell mode or an expression matrix in
-bulk mode.}
+\item{dat}{A Seurat object with normalized RNA data and celltype metadata,
+or a list with a numeric feature-by-cell matrix \code{x} and matching \code{labels}.
+In bulk mode, supply a feature-by-state matrix or data frame.}
 
-\item{resampling_fraction}{Fraction of cells included in each resampled
-dataset.}
+\item{resampling_fraction}{Fraction of each state's cells drawn with
+replacement. The default draws each state's original cell count.}
 
-\item{N_smpl}{Number of cell samples.}
+\item{N_smpl}{Number of stratified bootstrap draws; bulk uses one matrix.}
 
-\item{params}{Numeric vector of tuning parameters for the undirected-graph
-method.}
+\item{params}{Numeric grid. NULL selects 20 densities (0.05 to 1) for SLOPcor
+or 20 thresholds (0.05 to 0.24) for cmi2ni.}
 
-\item{whiteList}{A data frame or character vector specifying arcs that must
-be present in the network.}
+\item{whiteList, blackList}{Directed constraints for candidate learning, as
+from/to columns or strings such as \code{"A~B"}. Whitelisted candidate edges
+are subject to subsequent aggregation and coefficient trimming.}
 
-\item{blackList}{A data frame or character vector specifying arcs that must
-not be present in the network.}
+\item{root}{Optional state name(s) forbidden incoming arcs in every candidate.}
 
-\item{root}{Character vector of root nodes, which cannot have incoming arcs.}
+\item{ugMethod}{Undirected graph method. The default, \code{"slopcor"}, uses SLOPcor (shrinkage-based smallest low-order partial correlation).
+It shrinks the state correlation matrix toward the identity and ranks each pair by the smallest
+absolute value among its marginal and first-order partial correlations. Select
+\code{"cmi2ni"} for the matched CMI2NI bootstrap.}
 
-\item{ugMethod}{Character string specifying the undirected-graph method.}
+\item{dagMethod}{Directed learner from bnlearn. The default hc uses Gaussian
+BIC on signed state means.}
 
-\item{dagMethod}{Character string specifying the method used to determine arc
-directions.}
+\item{ncores}{Number of bootstrap workers on platforms supporting fork.}
 
-\item{ncores}{Number of cores used for computation.}
+\item{mode}{Either \code{"single_cell"} or \code{"bulk"}.}
 
-\item{mode}{Character string specifying \code{"single_cell"} or \code{"bulk"} mode.}
+\item{Emin, Emax}{Optional lower and upper arc counts for eligible candidates.}
 
-\item{Emin}{Minimum number of arcs required for a DAG to be retained.}
+\item{seed}{Graph-learning seed (default 42).}
 
-\item{Emax}{Maximum number of arcs allowed for a DAG to be retained.}
+\item{n_features}{Maximum eligible features, ranked by tie-corrected
+Kruskal-Wallis H in single-cell mode or across-state variance in bulk.
+Use NULL for an already selected feature or PC axis, preserving row order.}
+
+\item{trim}{Logical; use one relative-coefficient trim with the defaults in \code{trimDAG()}.
+Set FALSE to return the raw acyclic graph for a separate case-specific trim.}
+
+\item{plot}{Logical; display the returned network.}
 }
 \value{
-A \code{bn} object representing the principal directed acyclic graph.
+A bn object containing every input state.
 }
 \description{
-\code{learnDAG} uses \code{BNLearning} to generate a set of possible DAGs representing
-the differentiation network and analyses these graphs to give the final DAG.
+Aggregate candidate graphs by joint voting, remove cycles, then prune once
+on all selected features using unsampled state means.
+}
+\details{
+The less frequent reciprocal direction is discarded first. For
+equal positive frequencies, when both directions are individually feasible in the same
+partial DAG, complete both greedy paths, branching at later ties.
+Score complete DAGs before coefficient trimming with Gaussian BIC.
+Within 1e-8 of the maximum score, prefer the path whose first differing
+direction starts at the earlier state name in UTF-8 byte order.
 }

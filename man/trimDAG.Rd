@@ -2,34 +2,32 @@
 % Please edit documentation in R/BNLearning_func.R
 \name{trimDAG}
 \alias{trimDAG}
-\title{Trim a DAG using fitted coefficients}
+\title{Trim a DAG using relative absolute regression coefficients}
 \usage{
-trimDAG(
-  dat_tmp,
-  e,
-  min_arc = 2,
-  max_arc = 4,
-  threshold_value = 0.9,
-  plot = TRUE
-)
+trimDAG(dat_tmp, e, n_threshold = 2L, beta_threshold = 0.3, plot = TRUE,
+        trim_from = NULL, beta_share_cutoff = NULL)
 }
 \arguments{
-\item{dat_tmp}{A matrix of gene expression values across cell types.}
+\item{dat_tmp}{Numeric feature-by-state matrix or data frame of state means.}
 
-\item{e}{A \code{bn.fit} network structure.}
+\item{e}{A directed acyclic graph of class \code{bn}, with states as nodes.}
 
-\item{min_arc}{Minimum number of arcs pointing to a node.}
+\item{n_threshold}{Minimum number of parents that triggers coefficient-based refinement.}
 
-\item{max_arc}{Maximum number of arcs pointing to a node.}
-
-\item{threshold_value}{Numeric threshold used to filter arcs according to
-fitted coefficients.}
+\item{beta_threshold}{Minimum share of the total absolute coefficient required to retain an incoming edge, between 0 and 1 inclusive.}
 
 \item{plot}{Logical; whether to plot the trimmed DAG.}
+
+\item{trim_from, beta_share_cutoff}{Former names for \code{n_threshold} and \code{beta_threshold}, respectively, supported for existing calls.}
 }
 \value{
-The filtered network structure.
+A \code{bn} graph with the original nodes and the retained directed edges.
 }
 \description{
-Modify a network structure according to fitted \code{bn.fit} coefficients.
+Fit each state's original parents together. Once a state's parent count reaches
+\code{n_threshold}, retain each edge whose absolute coefficient is at
+least \code{beta_threshold} times the sum of all its parents' absolute coefficients
+(excluding the intercept). When none qualify, retain the strongest parent,
+breaking exact ties in the input graph's node order. A root stays a root.
+If all coefficients are zero, all meet the cutoff.
 }

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Upstream model copyright (C) 2022 Huawei Technologies Co., Ltd.
+# Adapted for constrained root fitting and benchmark I/O.
+# SPDX-License-Identifier: Apache-2.0
 """gCastle DAG-GNN with a hard exogenous-root mask.
 
 Matrix convention:

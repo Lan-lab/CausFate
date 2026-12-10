@@ -4,7 +4,14 @@
 \alias{combineAndRmCyc}
 \title{Combine DAGs and remove cycles}
 \usage{
-combineAndRmCyc(DAGs, mode = "single_cell", Emin = NULL, Emax = NULL)
+combineAndRmCyc(
+  DAGs,
+  mode = "single_cell",
+  Emin = NULL,
+  Emax = NULL,
+  mem = NULL,
+  plot = TRUE
+)
 }
 \arguments{
 \item{DAGs}{A list of learned DAGs.}
@@ -14,6 +21,12 @@ combineAndRmCyc(DAGs, mode = "single_cell", Emin = NULL, Emax = NULL)
 \item{Emin}{Minimum number of arcs required for a DAG to be retained.}
 
 \item{Emax}{Maximum number of arcs allowed for a DAG to be retained.}
+
+\item{mem}{Full unsampled learning-feature-by-state means, or the full
+learning matrix in bulk mode. Without data, an ambiguous reciprocal pair
+uses the legacy greedy edge order and emits a warning.}
+
+\item{plot}{Logical; display the combined network.}
 }
 \value{
 A \code{bn} object representing the combined acyclic graph.
