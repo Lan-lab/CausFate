@@ -1,6 +1,6 @@
 # Software environments
 
-The public release was built and tested on x86-64 Ubuntu 22.04.1 with R 4.4.3, Bioconductor 3.20, GCC/GFortran 11.4.0 and the system BLAS/LAPACK. Network learning and single-feature perturbation run entirely in R. The complete source package includes HMMA and HMR. R resolves Seurat namespace references in the original HMR object when it installs the data.
+The notebooks use x86-64 Ubuntu 22.04.1 with R 4.4.3, Bioconductor 3.20, GCC/GFortran 11.4.0 and the system BLAS/LAPACK. Network learning and single-feature perturbation run entirely in R. The complete source package includes HMMA and HMR. R resolves Seurat namespace references in the original HMR object when it installs the data.
 
 | Task | Environment |
 |---|---|
@@ -11,7 +11,7 @@ The public release was built and tested on x86-64 Ubuntu 22.04.1 with R 4.4.3, B
 
 ## Install the pinned R environment
 
-Run from the repository root using R 4.4.3 and a working R source-package toolchain. The release locks were generated with renv 1.3.1. Linux builds need C/C++, Fortran and the development libraries required by the selected R packages. The notebook kernel also needs the ZeroMQ development library. The lockfiles record each package's system requirements where its DESCRIPTION provides them.
+Run from the repository root using R 4.4.3 and a working R source-package toolchain. The lockfiles use renv 1.3.1. Linux builds need C/C++, Fortran and the development libraries required by the selected R packages. The notebook kernel also needs the ZeroMQ development library. The lockfiles record each package's system requirements where its DESCRIPTION provides them.
 
 Choose the core lockfile below, or set `CAUSFATE_R_LOCK=reproduction/environment/notebook-renv.lock` for the notebook and optional scoring dependencies. The commands install into a dedicated library. Keep `R_LIBS_USER` exported when starting a new R session or Jupyter kernel.
 
@@ -25,7 +25,7 @@ R CMD INSTALL --install-tests --library="$R_LIBS_USER" .
 Rscript --vanilla reproduction/environment/validate.R --with-hmr
 ```
 
-The install command also accepts the `causfate_1.1.0.tar.gz` source asset from the release. The validation script checks both datasets, bulk graph learning and signed single-feature effects. For the simulations alone, the generation guide gives a smaller five-package setup. [Simulation setup](../simulations/README.md)
+The validation script checks both datasets, bulk graph learning and signed single-feature effects. For the simulations alone, the generation guide gives a smaller five-package setup. [Simulation setup](../simulations/README.md)
 
 ## Run R notebooks
 
@@ -66,11 +66,6 @@ python3.10 -m venv .causfate-comparators
 .causfate-comparators/bin/python -m pip check
 ```
 
-## Version provenance and checks
+## Recorded environments
 
-- The historical project README listed R 4.3.3, Matrix 1.6-5, Seurat 5.0.3, bnlearn 4.9.4 and Rgraphviz 2.46.0. A later recorded S10 audit used R 4.4.3, Matrix 1.7-6, Seurat 5.6.0, bnlearn 4.9.4 and Rgraphviz 2.50.0. Its complete session report identifies the platform and loaded packages. [Recorded S10 session](recorded-S10-session.txt)
-- The 1.1.0 core lockfile records the 151 non-base packages in the mandatory dependency closure of the tested Linux installation, plus BiocManager and BiocVersion. The installation used those existing, versioned packages with the operating system's base/recommended library. All other site and user libraries were excluded. It loaded both bundled datasets and ran the R-only tests with transport absent and Python uninitialized. MASS is present through other R packages. The source uses no functions from MASS, statmod or infotheo directly.
-- The notebook lockfile adds the IRkernel, rendering and optional analysis packages (including fgsea 1.32.4 for the Fig. S11 refit) from the Linux notebook library. The R locks were generated with `renv::snapshot()`. The release check resolved all 171 package versions in the notebook lock to source archive URLs and verified that each returned HTTP 200. The URL list includes the core packages. A fresh build of all third-party dependencies from those URLs was outside the package installation test. [Versioned R source archives](r-source-archives.tsv)
-- The two Python runtime freezes were captured with `pip freeze --all` from the executed Linux environments. The CellOracle environment passed `pip check` and was exercised with the R integration fixtures. The freezes describe installed versions for replay. Fresh dependency resolution was tested separately for the CPU comparators.
-
-The released source archive is 68,905,497 bytes with SHA-256 `e7bdb8f0998743253f7215c7334c92501c5365a1037d1c3b3ac9c6302bdd1202`. On Linux, `R CMD check --no-manual` ran all 11 R test scripts with CellOracle enabled and completed with zero errors. Its compression warning recommends re-encoding the two data files, and its size note reports a 52.3 MB installation. The release preserves the original data file checksums. The separate Python propagation test and a fresh IRkernel load of CausFate 1.1.0 also passed.
+The core lockfile contains the dependencies for network learning and single-feature KO. The notebook lockfile adds IRkernel, rendering and optional analysis packages. The exact R package sources are listed in the [source archive index](r-source-archives.tsv). The Python version lists record the environments used for Jupyter, CellOracle and the gradient-based comparators.

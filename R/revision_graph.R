@@ -56,7 +56,7 @@ graph_learning_input <- function(dat, mode, n_features) {
       stop("n_features must be NULL or an integer of at least two.")
     }
     # Process one expression row at a time, including sparse Seurat layers.
-    # The tie correction and radix tie break follow the revision feature ranking.
+    # Rank features by the tie-corrected statistic, breaking ties by feature name.
     n <- ncol(x)
     sizes <- lengths(groups)
     score <- vapply(seq_len(nrow(x)), function(i) {

@@ -12,4 +12,4 @@ jupyter execute --timeout=7200 --output=single-cell.executed tutorials/single-ce
 jupyter execute --timeout=7200 --output=bulk.executed tutorials/bulk.ipynb
 ```
 
-The single-cell tutorial retains all 716 bundled HMR cells and excludes 88 ERCC spike-ins and three read-assignment counters. For the manuscript’s HMR analysis, follow the [Figure 4 model-fitting notebook](../reproduction/figures/Fig4_refit.ipynb) and the [Figure 4 panel notebook](../reproduction/figures/Fig4.ipynb).
+The single-cell tutorial retains all 716 bundled HMR cells and excludes 88 ERCC spike-ins and three read-assignment counters.

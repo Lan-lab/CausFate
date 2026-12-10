@@ -1,6 +1,6 @@
-# Generate the simulation datasets
+# Generate and benchmark simulated datasets
 
-[Run the R notebook](generate_datasets.ipynb) to reproduce the Gaussian benchmark with corrected transition labels and the single-cell count benchmark used in Fig. 2. The three graph families each contain seven reference networks with 3–9 states. The supplied edge table contains all 112 directed edges. Each state contributes 50 endpoint cells and each edge contributes 100 transition cells. Isolated states are retained.
+[Run the R notebook](generate_datasets.ipynb) to reproduce Gaussian expression matrices and single-cell count matrices with known reference networks. The three graph families each contain seven reference networks with 3–9 states. The supplied edge table contains all 112 directed edges. Each state contributes 50 endpoint cells and each edge contributes 100 transition cells. Isolated states are retained.
 
 | Mode | Gaussian datasets | Count datasets | Cells per arm |
 | --- | ---: | ---: | --- |
@@ -44,6 +44,19 @@ By default, the notebook stores the atlas in `cache/` and writes results under `
 - `c0_counts/<graph>_<seed>.rds` contains the integer `count` matrix, `labels`, `nodes` and `root`. The three seeds are 82901, 82919 and 82937. The count generator uses the Gaussian sampling positions and Haber-calibrated state signals, detection and abundance. The notebook contains the full count-generation code.
 - `feature_map.csv` maps each count feature to its M1 calibration gene and identifies the 100-gene diagnostic panel. Both assays store features in rows and cells in columns. The two arms use different row orders. The `source_site` column of the Gaussian route identifies the original cell position used for each count column.
 - `gaussian_manifest.csv` and `count_manifest.csv` list output paths relative to the run directory, sizes and checksums. The notebook checks the 500-feature arrays, including row and column names, and the aligned labels against the [Gaussian fingerprints](gaussian_fingerprints.csv) and [count fingerprints](count_fingerprints.csv). The hashes use R serialization version 3 with `digest::digest`. The Gaussian check requires the six-decimal matrix fingerprint and separately reports bitwise agreement because Gaussian floating-point draws may vary across platforms. Counts and labels require exact fingerprints.
+
+## Fit networks and test reconstruction accuracy
+
+After generating the datasets, run the [network benchmark](benchmark_networks.ipynb) from the same directory with CausFate installed. Use the same mode and generation output directory in both notebooks.
+
+```bash
+CAUSFATE_SIM_MODE=small jupyter execute --timeout=-1 --output=bench-small.executed benchmark_networks.ipynb
+CAUSFATE_SIM_MODE=full jupyter execute --timeout=-1 --output=bench-full.executed benchmark_networks.ipynb
+```
+
+The default run fits CausFate, MMHC, RSMAX2 and H2PC. On Linux or macOS, set `CAUSFATE_SIM_WORKERS` to process several independent datasets at once. To fit all nine methods, follow the [FGES and gradient-method setup](../../benchmark/README.md), set `CAUSFATE_GRADIENT_PYTHON` to the comparator environment's Python executable, and run with `CAUSFATE_SIM_METHODS=all` and one worker.
+
+Each run saves its learned networks and CSV tables for per-dataset metrics, per-network averages, benchmark means and standard deviations, and paired statistical tests. By default, results go into `benchmark-r/` or `benchmark-all/` inside the generation output directory. Set `CAUSFATE_SIM_BENCH_OUT` to choose another location. Each reference DAG gets equal weight. The full run uses 21 DAGs per cohort for the paired tests when every paired score is defined. The small run contains a single DAG per cohort, so its P values are reported as missing.
 
 ## Reference run
 
