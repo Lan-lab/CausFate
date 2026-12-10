@@ -62,6 +62,8 @@ dag <- learnDAG(HMR, root = "LTHSC", ugMethod = "slopcor")
 
 See `?learnDAG`, `?BNLearning`, `?local_pruning` and `?trimDAG` for feature selection, alternative skeleton settings and refinement.
 
+The optional CMI2NI implementation includes code from Minzhe Zhang’s geneck. [Source and CC BY 3.0 attribution](R/geneck_methods.R)
+
 ## Perturbation options
 
 The default is a single-feature knockout with `diff_mean`. For single-cell inputs, reference and perturbation fits use the same cells within each draw. Use `resampling_fraction = 1` for all cells. Other supported effects include the 1- and 2-Wasserstein distances, energy distance and maximum mean discrepancy.
@@ -78,7 +80,3 @@ table(grn_ko$gene_method)
 ```
 
 To train the model from raw counts and a promoter prior, supply `grn = ref_grn(prior = promoter_prior)` and a `save_dir`, or call `PrepareCellOracle()` separately. See `?PerturbResult`, `?ref_grn` and `?EffectMatrix` for the full interface.
-
-## License
-
-CausFate is distributed under the [MIT license](LICENSE.md). The CMI2NI implementation includes code from Minzhe Zhang’s geneck, with its attribution and CC BY 3.0 license recorded in the [source file](R/geneck_methods.R).
