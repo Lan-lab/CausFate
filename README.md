@@ -2,6 +2,8 @@
 
 CausFate is an R package for reconstructing directed cell-state transition networks and prioritizing candidate fate determinants. It fits a network to cell-state profiles, perturbs individual features or propagates perturbations through a gene regulatory network (GRN), and ranks features by their effects on transitions.
 
+![CausFate workflow for network reconstruction and perturbation-based feature ranking](CausFate%20workflow.png)
+
 ## Notebooks and data
 
 | To reproduce | Start here |
@@ -55,8 +57,7 @@ For single-cell inputs, the default workflow draws ten within-state bootstrap sa
 ```r
 library(Seurat)
 data(HMR, package = "causfate")
-dag <- learnDAG(HMR, root = "LTHSC")                       # default SLOPcor
-dag_cmi <- learnDAG(HMR, root = "LTHSC", ugMethod = "cmi2ni")
+dag <- learnDAG(HMR, root = "LTHSC", ugMethod = "slopcor")
 ```
 
 See `?learnDAG`, `?BNLearning`, `?local_pruning` and `?trimDAG` for feature selection, alternative skeleton settings and refinement.
