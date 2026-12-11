@@ -2,8 +2,6 @@
 
 CausFate is an R package for reconstructing directed cell-state transition networks and prioritizing candidate fate determinants. It fits a network to cell-state profiles, perturbs individual features or propagates perturbations through a gene regulatory network (GRN), and ranks features by their effects on transitions.
 
-![CausFate workflow for network reconstruction and perturbation-based feature ranking](CausFate%20workflow.png)
-
 ## Notebooks and data
 
 | To reproduce | Start here |
@@ -35,7 +33,7 @@ This example uses 100 features and five states from the bundled mouse hematopoie
 
 ```r
 library(causfate)
-data(HMMA, package = "causfate")
+data(HMMA)
 x <- HMMA[seq_len(100), c("HSC", "MPPa", "MPPb", "sCMP", "GMP")]
 
 dag <- learnDAG(x, mode = "bulk", root = "HSC")
@@ -55,14 +53,12 @@ By default, `learnDAG()` uses SLOPcor (shrinkage-based smallest low-order partia
 For single-cell inputs, the default workflow draws ten within-state bootstrap samples and learns candidate DAGs at 20 skeleton densities per draw. It pools edge counts across samples and densities. Local pruning builds an acyclic consensus, exploring both directions when their counts are tied and both directions are admissible. It selects the completed DAG with the highest Gaussian BIC and applies coefficient-based refinement once. Bulk mode learns candidates from the supplied feature-by-state profiles.
 
 ```r
-library(Seurat)
-data(HMR, package = "causfate")
-dag <- learnDAG(HMR, root = "LTHSC", ugMethod = "slopcor")
+library(causfate)
+data(HMR)
+dag <- learnDAG(HMR, root = "LTHSC", ugMethod = "slopcor")  # optionally use ugMethod = "cmi2ni"
 ```
 
 See `?learnDAG`, `?BNLearning`, `?local_pruning` and `?trimDAG` for feature selection, alternative skeleton settings and refinement.
-
-The optional CMI2NI implementation includes code from Minzhe Zhang’s geneck. [Source and CC BY 3.0 attribution](R/geneck_methods.R)
 
 ## Perturbation options
 
@@ -80,3 +76,5 @@ table(grn_ko$gene_method)
 ```
 
 To train the model from raw counts and a promoter prior, supply `grn = ref_grn(prior = promoter_prior)` and a `save_dir`, or call `PrepareCellOracle()` separately. See `?PerturbResult`, `?ref_grn` and `?EffectMatrix` for the full interface.
+
+![CausFate workflow for network reconstruction and perturbation-based feature ranking](CausFate%20workflow.png)
