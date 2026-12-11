@@ -77,11 +77,12 @@ ugPlot <- function(ug, weight = FALSE, ..., nodes = NULL) {
 
 #' Plot cell-state networks
 #'
-#' With a reference, the networks share its node positions. Black edges match
-#' a direct reference edge, grey edges follow an indirect path, and red edges
-#' have no path in that direction. Without a reference, Graphviz lays out
-#' each network separately and all edges are dark. Undirected links have no
-#' arrowhead.
+#' Rgraphviz supplies node positions and edge curves for each reference.
+#' Inferred networks share these positions and route their own edges around
+#' nodes and overlapping lines. Black edges match direct reference edges,
+#' grey edges follow indirect paths and red edges have no directed path.
+#' Without a reference, Rgraphviz lays out each network independently and
+#' all edges are dark. Undirected links have no arrowhead.
 #'
 #' @param net A bnlearn network, a named list of networks by method, or a
 #'   named list of such comparisons by dataset.
@@ -91,29 +92,32 @@ ugPlot <- function(ug, weight = FALSE, ..., nodes = NULL) {
 #' @param main Title for a single inferred network.
 #' @param node_col Named vector of node colours.
 #' @param fontsize Maximum label size in points.
-#' @param node_size Graphviz node diameter in inches.
-#' @param sep Graphviz spacing between nodes in inches.
+#' @param node_size Graphviz node diameter in inches. Defaults to 0.8 for a single dataset and the Graphviz default for a grid.
+#' @param sep Graphviz spacing between nodes in inches. Defaults to 0.45 for a single dataset and the Graphviz default for a grid.
 #' @param methods Method names in display order.
 #' @param graphs Dataset names in display order.
 #' @param node_labels Draw state names. Defaults to on for a single dataset.
 #' @param show_ref Include a panel for the reference when supplied.
 #' @param node_layout Optional reference coordinates with columns node, x, y,
-#'   radius and fill. Include a graph column for multiple datasets.
+#'   radius and fill. Include a graph column for multiple datasets. With
+#'   custom coordinates, all edges are routed at the supplied positions.
 #' @return A list of node positions and colours in panel order, invisibly.
 #' @examples
 #' ref <- bnlearn::model2network("[A][B|A][C|B]")
 #' fit <- bnlearn::model2network("[A][B|A][C|A]")
-#' plotNet(fit, ref)
-#' plotNet(fit)
+#' plotGraph(fit, ref)
+#' plotGraph(fit)
 #' @export
-plotNet <- function(net, ref = NULL, main = NULL, node_col = NULL,
-                    fontsize = 12, node_size = 0.8, sep = 0.45,
+plotGraph <- function(net, ref = NULL, main = NULL, node_col = NULL,
+                    fontsize = 12, node_size = NULL, sep = NULL,
                     methods = NULL, graphs = NULL, node_labels = NULL,
                     show_ref = !is.null(ref), node_layout = NULL) {
   if (inherits(net, "bn")) net <- stats::setNames(list(net), if (is.null(main)) "Inferred" else main)
   if (!is.list(net) || !length(net)) stop("Supply at least one network.")
   grid <- !inherits(net[[1L]], "bn")
   if (!grid) {
+    if (is.null(node_size)) node_size <- 0.8
+    if (is.null(sep)) sep <- 0.45
     net <- list(dataset = net)
     if (!is.null(ref)) ref <- list(dataset = ref)
   }
@@ -159,17 +163,19 @@ plotNet <- function(net, ref = NULL, main = NULL, node_col = NULL,
       direct <- dist == 1
       reach <- is.finite(dist)
       if (show_ref) edges <- c(list(bnlearn::arcs(truth)), edges)
-      nodes <- if (is.null(node_layout)) {
-        network_layout(truth, node_size, sep)
-      } else if (grid) {
-        node_layout[node_layout$graph == id, , drop = FALSE]
-      } else node_layout
-      if (anyDuplicated(nodes$node) || !setequal(nodes$node, states)) {
-        stop("The layout must contain one row per reference state for ", id, ".")
+      if (is.null(node_layout)) {
+        layout <- network_layout(truth, node_size, sep, grid)
+      } else {
+        nodes <- if (grid) node_layout[node_layout$graph == id, , drop = FALSE] else node_layout
+        if (anyDuplicated(nodes$node) || !setequal(nodes$node, states)) {
+          stop("The layout must contain one row per reference state for ", id, ".")
+        }
+        layout <- list(nodes = nodes)
       }
-      coords <- rep(list(nodes), length(edges))
+      coords <- rep(list(list(nodes = layout$nodes)), length(edges))
+      if (show_ref) coords[[1L]] <- layout
     } else {
-      coords <- lapply(fits, network_layout, node_size = node_size, sep = sep)
+      coords <- lapply(fits, network_layout, node_size = node_size, sep = sep, grid = grid)
     }
     list(edges = edges, coords = coords, direct = direct, reach = reach)
   })
@@ -187,11 +193,13 @@ plotNet <- function(net, ref = NULL, main = NULL, node_col = NULL,
   positions <- list()
   for (i in seq_len(n)) for (j in seq_along(graphs)) {
     item <- panels[[j]]
-    nodes <- item$coords[[i]]
+    layout <- item$coords[[i]]
+    nodes <- layout$nodes
     if (!is.null(node_col)) nodes$fill <- unname(node_col[nodes$node])
     nodes$fill[is.na(nodes$fill)] <- "#E5E8EB"
     positions[[length(positions) + 1L]] <- nodes
-    network_panel(item$edges[[i]], nodes, item$direct, item$reach, node_labels, grid, fontsize)
+    network_panel(item$edges[[i]], nodes, item$direct, item$reach, node_labels, grid, fontsize,
+                  layout$splines)
     if (grid) {
       if (i == 1L) graphics::mtext(sub("_", " ", graphs[j]), side = 3, line = .15, cex = .95)
       if (j == 1L) graphics::mtext(labels[i], side = 2, las = 1, line = .2,
@@ -203,24 +211,32 @@ plotNet <- function(net, ref = NULL, main = NULL, node_col = NULL,
   invisible(positions)
 }
 
-network_layout <- function(net, node_size, sep) {
+network_layout <- function(net, node_size, sep, grid = FALSE) {
   g <- bnlearn::as.graphNEL(net)
   states <- graph::nodes(g)
   named <- function(x) stats::setNames(rep(x, length(states)), states)
-  size <- named(as.character(node_size))
-  nodes <- list(shape = named("circle"), fixedsize = named(TRUE), width = size, height = size)
-  attrs <- list(graph = list(ranksep = as.character(sep), nodesep = as.character(sep)))
+  nodes <- list(shape = named("circle"))
+  if (!is.null(node_size)) {
+    nodes$fixedsize <- named(TRUE)
+    nodes$width <- nodes$height <- named(as.character(node_size))
+  }
+  attrs <- list(graph = list(size = if (grid) "6,6" else "2.8,3.0", ratio = "fill"))
+  if (!is.null(sep)) attrs$graph$ranksep <- attrs$graph$nodesep <- as.character(sep)
   layout <- Rgraphviz::layoutGraph(g, layoutType = "dot", attrs = attrs, nodeAttrs = nodes)
   xy <- graph::nodeRenderInfo(layout)
-  data.frame(node = states, x = xy$nodeX[states], y = -xy$nodeY[states],
-             radius = xy$rWidth[states], fill = "#E5E8EB", row.names = NULL)
+  nodes <- data.frame(node = states, x = xy$nodeX[states], y = -xy$nodeY[states],
+                      radius = xy$rWidth[states], fill = "#E5E8EB", row.names = NULL)
+  list(nodes = nodes, splines = graph::edgeRenderInfo(layout)$splines)
 }
 
-network_panel <- function(edges, nodes, direct, reach, node_labels, grid, fontsize) {
+network_panel <- function(edges, nodes, direct, reach, node_labels, grid, fontsize, splines) {
+    # Convert six-inch Graphviz layouts to the same drawing scale as single panels.
+    scale <- if (grid) .48 else 1
+    nodes[c("x", "y", "radius")] <- nodes[c("x", "y", "radius")] * scale
     pos <- stats::setNames(complex(real = nodes$x, imaginary = nodes$y), nodes$node)
     radius <- stats::setNames(nodes$radius, nodes$node)
     graphics::plot.new()
-    pad <- max(radius) + 7
+    pad <- max(radius) + 21
     graphics::plot.window(range(nodes$x) + c(-pad, pad),
                           rev(range(nodes$y) + c(-pad, pad)), asp = 1)
     from <- edges[, "from"]
@@ -237,20 +253,39 @@ network_panel <- function(edges, nodes, direct, reach, node_labels, grid, fontsi
         cat <- if (is.null(direct) || direct[a, b] || (reciprocal[j] && direct[b, a])) 1L else
                if (reach[a, b] || (reciprocal[j] && reach[b, a])) 2L else 3L
         color <- c("#1D1D1D", "#BFBFBF", "#F01818")[cat]
-        route <- network_route(a, b, pos, radius, paths, t)
-        paths[[length(paths) + 1L]] <- route$points
-        end <- route$end
+        spline <- splines[[paste(a, b, sep = "~")]]
+        if (is.null(spline) && reciprocal[j]) spline <- splines[[paste(b, a, sep = "~")]]
+        if (length(spline)) {
+            # Keep dot's entire curve. Its endpoint leaves space for the arrowhead.
+            xy <- do.call(rbind, lapply(spline, Rgraphviz::bezierPoints))
+            line <- complex(real = xy[, 1L], imaginary = -xy[, 2L]) * scale
+            if (!reciprocal[j]) {
+                shaft <- line[length(line)]
+                v <- shaft - line[length(line) - 1L]
+                if (Mod(v) == 0) v <- pos[[b]] - shaft
+                v <- v / Mod(v)
+                delta <- pos[[b]] - shaft
+                along <- Re(delta * Conj(v))
+                gap <- along - sqrt(max(0, (radius[[b]] + 1.4)^2 - Im(delta * Conj(v))^2))
+                end <- shaft + max(0, gap) * v
+            }
+        } else {
+            route <- network_route(a, b, pos, radius, paths, t)
+            paths[[length(paths) + 1L]] <- route$points
+            end <- shaft <- route$end
+            if (!reciprocal[j]) {
+                v <- (end - route$mid) / Mod(end - route$mid)
+                shaft <- end - .69 * min(11.8, .75 * Mod(end - route$start)) * v
+            }
+            line <- (1 - t)^2 * route$start + 2 * t * (1 - t) * route$mid + t^2 * shaft
+        }
+        graphics::lines(Re(line), Im(line), col = color, lwd = 1.3)
         if (!reciprocal[j]) {
-            v <- (end - route$mid) / Mod(end - route$mid)
-            size <- min(11.8, .36 * Mod(end - route$start))
+            size <- min(11.8, .75 * Mod(end - line[1L]))
             base <- end - size * v
-            shaft <- end - .69 * size * v
             head <- c(end, base + .404i * size * v, shaft, base - .404i * size * v)
             graphics::polygon(Re(head), Im(head), col = color, border = NA)
-            end <- shaft
         }
-        line <- (1 - t)^2 * route$start + 2 * t * (1 - t) * route$mid + t^2 * end
-        graphics::lines(Re(line), Im(line), col = color, lwd = 1.3)
     }
     graphics::symbols(nodes$x, nodes$y, circles = radius, inches = FALSE,
                       add = TRUE, bg = nodes$fill, fg = "#252525", lwd = .8)

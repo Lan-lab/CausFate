@@ -9,7 +9,7 @@ CausFate is an R package for reconstructing directed cell-state transition netwo
 | Generate simulated data, learn networks, plot reconstruction metrics and run paired tests | [Simulation benchmark notebook](benchmark/simulation_benchmark.ipynb) · [Setup and data sources](benchmark/README.md) |
 | Learn a network and rank genes in single-cell or bulk data | [HMR single-cell tutorial](tutorials/single-cell.ipynb) · [HMMA bulk tutorial](tutorials/bulk.ipynb) |
 
-The simulation notebook compares nine methods with and without a designated root. It generates one Gaussian dataset and three count datasets for each of 21 reference DAGs. A small example runs the same nine methods on a three-state tree.
+The simulation notebook compares nine methods with and without a designated root. It generates one Gaussian dataset and three count datasets for each of 21 reference DAGs.
 
 ## Installation
 
@@ -60,7 +60,7 @@ x <- HMMA[seq_len(100), c("HSC", "MPPa", "MPPb", "sCMP", "GMP")]
 
 dag <- learnDAG(x, mode = "bulk", root = "HSC")
 bnlearn::arcs(dag)
-plotNet(dag)
+plotGraph(dag)
 
 ko <- PerturbResult(dag = dag, data = x, mode = "bulk")
 score <- sort(rowSums(abs(ko$effects)), decreasing = TRUE)
@@ -81,7 +81,7 @@ data(HMR)
 dag <- learnDAG(HMR, root = "LTHSC", ugMethod = "slopcor")  # optionally use ugMethod = "cmi2ni"
 ```
 
-Use `plotNet(dag, ref = ref_net)` to compare an inferred network with a reference. For multiple methods, pass a named list of networks to `plotNet()` to share the reference layout. Without a reference, each network is laid out independently.
+Use `plotGraph(dag, ref = ref_net)` to compare an inferred network with a reference. Rgraphviz draws the reference layout and curves. Pass a named list of inferred networks to compare methods at the same node positions. Without a reference, Rgraphviz lays out each network independently.
 
 See `?learnDAG`, `?BNLearning`, `?local_pruning` and `?trimDAG` for feature selection, alternative skeleton settings and refinement.
 

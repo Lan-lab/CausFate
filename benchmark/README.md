@@ -6,14 +6,11 @@ The [executed notebook](simulation_benchmark.ipynb) benchmarks nine methods on t
 2. **Network learning benchmark** supplies state A as the root and displays inferred networks, metric barplots and paired tests.
 3. **Root-free network learning benchmark** refits each method without a designated root. A lollipop plot compares mean scores under the two settings.
 
-| Mode | Reference graphs | Gaussian datasets | Count datasets |
-| --- | --- | ---: | ---: |
-| `full` (default) | Sparse, tree and dense graphs with 3–9 nodes | 21 | 63 |
-| `small` | Three-node tree | 1 | 1 |
+The 21 reference DAGs cover sparse, tree and dense networks with 3–9 states. Each yields one Gaussian dataset and three count datasets (84 datasets in total).
 
 ## Installation
 
-Run the setup commands from the root of a [CausFate checkout](https://github.com/Lan-lab/CausFate). The notebook reads the [reference networks](reference_networks.csv) and [benchmark scripts](scripts/) from this repository.
+Run the setup commands from the root of a [CausFate checkout](https://github.com/Lan-lab/CausFate). The notebook uses the [benchmark scripts](scripts/) from this repository.
 
 ### R and Jupyter
 
@@ -69,20 +66,17 @@ cd benchmark
 jupyter execute --timeout=-1 --inplace simulation_benchmark.ipynb
 ```
 
-Both modes fit all nine methods under both root settings. The [NOTEARS](https://github.com/xunzheng/notears), GOLEM and DAG-GNN adapters support root constraints during fitting. GOLEM and DAG-GNN use [gCastle](https://pypi.org/project/gcastle/1.0.4/) and CPU PyTorch with seed 42. The full run uses 84 datasets. Set these environment variables before starting Jupyter to change the run.
+The notebook fits all nine methods with and without a designated root. The [NOTEARS](https://github.com/xunzheng/notears), GOLEM and DAG-GNN adapters support root constraints during fitting. GOLEM and DAG-GNN use [gCastle](https://pypi.org/project/gcastle/1.0.4/) and CPU PyTorch with seed 42.
 
-| Variable | Options |
-| --- | --- |
-| `CAUSFATE_SIM_MODE` | `full` (default) or `small` for one three-node tree per cohort |
-| `CAUSFATE_SIM_WORKERS` | Number of independent R processes, default 1. Each worker starts its own JVM. |
+The first code cell sets `ncores <- 1` to fit one dataset at a time. Increase `ncores` to fit datasets in parallel. Each R process starts its own JVM.
 
 ## Network panels
 
-Set `shown_methods` and `show_nets` in the first code cell to choose the methods and graphs displayed by `plotNet()`. For example, `show_nets <- c("Tree_4", "Dense_8")` selects two networks. After fitting, rerun that cell and Sections 2.2 and 3.2 to change which networks appear. The panels share [node positions](simulation_node_layouts.csv) across methods. The default panels show a reference row and all nine methods for sparse, tree and dense networks with 3 and 9 states. The count panels use the first realization. The metric plots and paired tests cover all fitted methods. The tables and plots show Recall, Precision, Relaxed precision, Jaccard index and Hamming distance in that order.
+Set `shown_methods` and `show_nets` in the first code cell to choose the methods and graphs displayed by `plotGraph()`. For example, `show_nets <- c("Tree_4", "Dense_8")` selects two networks. After fitting, rerun that cell and Sections 2.2 and 3.2 to change which networks appear. Rgraphviz computes the reference layout and curves for each network. Inferred networks share its node positions. PC-stable panels show the partially directed graph before DAG extension. The default panels show a reference row and all nine methods for sparse, tree and dense networks with 3 and 9 states. The count panels use the first realization. The metric plots and paired tests cover all fitted methods. The tables and plots show Recall, Precision, Relaxed precision, Jaccard index and Hamming distance in that order.
 
 ## Data and plots
 
-The [reference table](reference_networks.csv) lists one bnlearn model string per DAG, including isolated nodes. For example, `[A][B|A][C][D]` represents A → B with C and D isolated. In `[D|A:B]`, A and B are both parents of D.
+Section 1.1 of the [notebook](simulation_benchmark.ipynb) defines all 21 reference DAGs using bnlearn model strings, including isolated nodes. For example, `[A][B|A][C][D]` represents A → B with C and D isolated. In `[D|A:B]`, A → D ← B.
 
 Both simulations use these 21 networks. Each dataset contains 500 features, 50 endpoint cells per state and 100 transition cells per edge. The [Gaussian generator](scripts/gaussian.R) provides continuous expression profiles and transition positions. The count model reuses those positions and calibrates expression and sequencing depth using the 5,035 cells from mouse M1 in the regional intestinal atlas. The notebook caches the source file in `cache/`. Use `CAUSFATE_SIM_CACHE` for a different cache directory or `CAUSFATE_HABER_GZ` for an existing compressed copy. [Haber et al., Nature (2017)](https://doi.org/10.1038/nature24489) · [GEO regional UMI counts](https://ftp.ncbi.nlm.nih.gov/geo/series/GSE92nnn/GSE92332/suppl/GSE92332_Regional_UMIcounts.txt.gz)
 

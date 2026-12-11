@@ -1,7 +1,7 @@
 # Generate the same Gaussian expression matrix and state labels as the
 # simulation notebook. The additional disconnected controls have no edges.
 generateSimulationData <- function(n_nodes, data_type, seed = 42L,
-                                   simulation_dir = if (file.exists("benchmark/reference_networks.csv")) "benchmark" else ".") {
+                                   simulation_dir = if (file.exists("benchmark/scripts/gaussian.R")) "benchmark" else ".") {
   families <- c(discrete = "Disconnected", disconnected = "Disconnected",
                 sparse = "Sparse", tree = "Tree", dense = "Dense")
   stopifnot(length(n_nodes) == 1L, n_nodes %in% 3:9,
@@ -11,9 +11,18 @@ generateSimulationData <- function(n_nodes, data_type, seed = 42L,
   if (families[[data_type]] == "Disconnected") {
     ref <- bnlearn::empty.graph(LETTERS[seq_len(n_nodes)])
   } else {
-    reference <- utils::read.csv(file.path(simulation_dir, "reference_networks.csv"))
-    model <- reference$model[reference$id == id]
-    if (length(model) != 1L) stop("Expected one reference network for ", id)
+    # Read the named model strings without executing notebook code.
+    book <- jsonlite::read_json(file.path(simulation_dir, "simulation_benchmark.ipynb"))
+    code <- vapply(book$cells, function(cell) {
+      if (cell$cell_type == "code") paste(unlist(cell$source), collapse = "") else ""
+    }, character(1))
+    definitions <- grep("models <- c(", code, fixed = TRUE, value = TRUE)
+    if (length(definitions) != 1L) stop("Expected one reference network definition block.")
+    expr <- parse(text = definitions)
+    assignment <- Filter(function(x) is.call(x) && identical(x[[1L]], as.name("<-")) &&
+                           identical(x[[2L]], as.name("models")), as.list(expr))
+    model <- as.list(assignment[[1L]][[3L]])[[id]]
+    if (!is.character(model) || length(model) != 1L) stop("Missing reference network for ", id)
     ref <- bnlearn::model2network(model)
   }
   sim <- gaussian_graph(id, ref, seed = seed)
@@ -932,7 +941,7 @@ benchmarkSimulationDataset <- function(
     overwrite = FALSE,
     gradient_config = defaultGradientConfig(),
     ugMethod = c("slopcor", "cmi2ni"),
-    simulation_dir = if (file.exists("benchmark/reference_networks.csv")) "benchmark" else "."
+    simulation_dir = if (file.exists("benchmark/scripts/gaussian.R")) "benchmark" else "."
 ) {
   ugMethod <- match.arg(ugMethod)
   dataset <- paste(n_nodes, data_type, sep = "_")
@@ -1026,7 +1035,7 @@ plotBenchmarkStructures <- function(
       next
     }
     
-    causfate::plotNet(
+    causfate::plotGraph(
       show_ref = FALSE,
       net = net,
       ref = result$ref,
