@@ -4,10 +4,10 @@ CausFate is an R package for reconstructing directed cell-state transition netwo
 
 ## Notebooks and data
 
-| To reproduce | Start here |
+| Task | Start here |
 |---|---|
-| Generate simulated data, learn networks, plot reconstruction metrics and run paired tests | [Simulation benchmark notebook](benchmark/simulation_benchmark.ipynb) · [Setup and data sources](benchmark/README.md) |
-| Learn a network and rank genes in single-cell or bulk data | [HMR single-cell tutorial](tutorials/single-cell.ipynb) · [HMMA bulk tutorial](tutorials/bulk.ipynb) |
+| Generate simulated data and benchmark nine methods | [Simulation notebook](benchmark/simulation_benchmark.ipynb)<br>[Setup and data sources](benchmark/README.md) |
+| Learn a cell-state network and rank genes | [HMR single-cell tutorial](tutorials/single-cell.ipynb)<br>[HMMA bulk tutorial](tutorials/bulk.ipynb) |
 
 The simulation notebook compares nine methods with and without a designated root. It generates one Gaussian dataset and three count datasets for each of 21 reference DAGs.
 
