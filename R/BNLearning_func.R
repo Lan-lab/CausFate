@@ -187,10 +187,11 @@ BNLearning <- function(
 
 #' Learn the principal DAG from data
 #'
-#' Aggregate candidate graphs by joint voting, remove cycles, then prune once
+#' By default, pool candidate graphs by joint voting, remove cycles and refine once
 #' on all selected features using unsampled state means.
 #'
 #' @inherit local_pruning details
+#' @inheritParams combineDAGs
 #' @inheritParams BNLearning
 #' @param Emin,Emax Optional lower and upper arc counts for eligible candidates.
 #' @param trim Logical; use one relative-coefficient trim with the defaults in `trimDAG()`.
@@ -215,18 +216,19 @@ learnDAG <- function(
   seed = 42,
   n_features = 2000L,
   trim = TRUE,
-  plot = FALSE
+  plot = FALSE,
+  model_averaging = c("joint", "two-tier")
 ) with_graph_collation({
   mode <- match.arg(mode, c("single_cell", "bulk"))
+  model_averaging <- match.arg(model_averaging)
   input <- graph_learning_input(dat, mode, n_features)
   grids <- graph_candidates(input, resampling_fraction, N_smpl, params, whiteList,
                    blackList, root, ugMethod, dagMethod, ncores, seed)
-  freq <- if (mode == "bulk") combineDAGs(grids, Emin, Emax) else
-    combineDAGsmpl(grids, Emin, Emax, ncores = ncores, model_averaging = "joint")
+  mem <- if (mode == "bulk") as.data.frame(input$x, check.names = FALSE) else
+    graph_state_means(input$x, input$groups)
+  freq <- combineDAGs(grids, Emin, Emax, model_averaging = model_averaging, mem = mem)
   dag <- bnlearn::empty.graph(input$nodes)
   if (nrow(freq)) {
-    mem <- if (mode == "bulk") as.data.frame(input$x, check.names = FALSE) else
-      graph_state_means(input$x, input$groups)
     kept <- local_pruning(freq, mem)
     bnlearn::arcs(dag) <- as.matrix(kept[, c("from","to"), drop = FALSE])
     if (trim && bnlearn::narcs(dag)) {
@@ -236,36 +238,6 @@ learnDAG <- function(
   if (plot) bnlearn::graphviz.plot(dag, shape = "ellipse")
   dag
 })
-
-#' Combine DAGs and remove cycles
-#'
-#' Combine learned DAGs and remove cycles from the resulting network.
-#'
-#' @param DAGs A list of learned DAGs.
-#' @param mode Character string specifying `"single_cell"` or `"bulk"` mode.
-#' @param Emin Minimum number of arcs required for a DAG to be retained.
-#' @param Emax Maximum number of arcs allowed for a DAG to be retained.
-#'
-#' @inheritParams local_pruning
-#' @param plot Logical; display the combined network.
-#' @return A `bn` object representing the combined acyclic graph.
-#' @export
-combineAndRmCyc <- function(
-  DAGs,
-  mode = "single_cell",
-  Emin = NULL,
-  Emax = NULL,
-  mem = NULL,
-  plot = TRUE
-) {
-  mode <- match.arg(mode, c("single_cell", "bulk"))
-  grid <- if (mode == "bulk") DAGs else DAGs[[1L]]
-  ctypes <- bnlearn::nodes(grid[[1L]])
-  crudeUG <- if (mode == "bulk") combineDAGs(DAGs, Emin, Emax) else
-    combineDAGsmpl(DAGs, Emin, Emax, ncores = 1L, model_averaging = "two-tier", mem = mem)
-  kept <- local_pruning(crudeUG, mem)
-  df2bn(kept, ctypes, plot)
-}
 
 #' Remove cycles in descending edge-weight order
 #'
@@ -406,128 +378,59 @@ draw_state_samples <- function(meta, n_sample, fraction, min_cells) {
   }, simplify = FALSE)
 }
 
-#' Combine DAGs across cell samples
+#' Count directed edges across candidate DAGs
 #'
-#' Combine the network structures in `dags.smpl` after filtering them by their
-#' numbers of arcs.
+#' Pool edge counts across the retained candidates. Apply the edge-count
+#' bounds to each candidate before pooling. Pass the result to
+#' `local_pruning()` to obtain an acyclic consensus.
 #'
-#' @param dags.smpl Candidate grids returned by `BNLearning()` in single-cell mode.
-#' @param Emin Minimum number of arcs required for a network to be retained.
-#' @param Emax Maximum number of arcs allowed for a network to be retained.
-#' @param ncores Number of cores used for computation.
-#' @inheritParams local_pruning
-#' @param model_averaging Character string specifying the model-averaging
-#'   strategy: `"joint"` or `"two-tier"`.
-#'
-#' @return A data frame containing the summarized network structure.
+#' @param dags A list of candidate DAGs or a list of such lists, one per
+#'   bootstrap sample, as returned by [BNLearning()].
+#' @param Emin,Emax Optional inclusive lower and upper bounds on the number
+#'   of edges in a candidate DAG.
+#' @param model_averaging `"joint"` (default) pools all candidate DAGs.
+#'   `"two-tier"` first applies local pruning within each bootstrap sample,
+#'   then sums the counts of the surviving edges across samples. Both
+#'   settings pool a single flat list directly.
+#' @param mem State means for resolving reciprocal ties within samples
+#'   in `"two-tier"` mode.
+#' @return A data frame with columns `from`, `to` and `freq`.
 #' @export
-combineDAGsmpl <- function(
-    dags.smpl,
-    Emin = NULL,
-    Emax = NULL,
-    ncores = 64,
-    model_averaging = c("joint", "two-tier"),
-    mem = NULL
-) {
-  
+combineDAGs <- function(dags, Emin = NULL, Emax = NULL,
+                        model_averaging = c("joint", "two-tier"), mem = NULL) {
   model_averaging <- match.arg(model_averaging)
-  
-  doParallel::registerDoParallel(cores = ncores)
-  
-  if (model_averaging == "joint") {
-    
-    Efreqs.tmp <- foreach::foreach(
-      i_smpl = 1:length(dags.smpl),
-      .combine = rbind
-    ) %dopar% {
-      combineDAGs(
-        dags.smpl[[i_smpl]],
-        Emin = Emin,
-        Emax = Emax
-      )
-    }
-    
-  } else if (model_averaging == "two-tier") {
-    
-    Efreqs.tmp <- foreach::foreach(
-      i_smpl = 1:length(dags.smpl),
-      .combine = rbind
-    ) %dopar% {
-      
-      x <- combineDAGs(
-        dags.smpl[[i_smpl]],
-        Emin = Emin,
-        Emax = Emax
-      )
-      
-      if (is.null(x) ||
-          nrow(x) == 0 ||
-          !all(c("from", "to", "freq") %in% colnames(x))) {
-        return(NULL)
-      }
-      
-      x <- x[
-        x$freq != 0,
-        ,
-        drop = FALSE
-      ]
-      
-      if (nrow(x) == 0) {
-        return(NULL)
-      }
-      
-      local_pruning(x, mem = mem)
-    }
+  empty <- data.frame(from = character(), to = character(), freq = numeric())
+  if (!length(dags)) return(empty)
+  nested <- !inherits(dags[[1L]], c("bn", "bn.fit"))
+
+  if (nested && model_averaging == "two-tier") {
+    votes <- dplyr::bind_rows(lapply(dags, function(grid) {
+      local_pruning(combineDAGs(grid, Emin, Emax), mem = mem)
+    }))
+    if (!nrow(votes)) return(empty)
+  } else {
+    if (nested) dags <- unlist(dags, recursive = FALSE, use.names = FALSE)
+    if (!length(dags)) return(empty)
+    edges <- lapply(dags, function(dag) {
+      arcs <- bnlearn::arcs(dag)
+      if (!is.null(Emin) && nrow(arcs) < Emin) return(NULL)
+      if (!is.null(Emax) && nrow(arcs) > Emax) return(NULL)
+      arcs
+    })
+    edges <- do.call(rbind, unname(edges))
+    if (is.null(edges) && !nested) return(empty)
+    votes <- if (is.null(edges)) empty else as.data.frame(edges)
+    votes$freq <- rep(1, nrow(votes))
   }
-  
-  if (is.null(Efreqs.tmp)) return(data.frame(from = character(), to = character(), freq = numeric()))
-  Efreqs.tmp %>%
+
+  votes %>%
     dplyr::group_by(from, to) %>%
     dplyr::summarise(freq = sum(freq), .groups = "drop") %>%
     as.data.frame() %>%
     dplyr::mutate(edge = paste0(from, "~", to)) %>%
-    tibble::remove_rownames() %>%
     tibble::column_to_rownames("edge")
 }
 
-
-#' Combine DAGs
-#'
-#' Combine network structures after filtering them by their numbers of arcs.
-#'
-#' @param dags A list of network structures returned by `DG_grid()`.
-#' @param Emin Minimum number of arcs required for a network to be retained.
-#' @param Emax Maximum number of arcs allowed for a network to be retained.
-#'
-#' @return A data frame containing the summarized network structure.
-#' @export
-combineDAGs <- function(dags, Emin = NULL, Emax = NULL) {
-  Efreqs <- foreach::foreach(i = 1:length(dags), .combine = rbind) %do%
-    {
-      bool1 <- ifelse(is.null(Emin), TRUE, bnlearn::narcs(dags[[i]]) >= Emin)
-      bool2 <- ifelse(is.null(Emax), TRUE, bnlearn::narcs(dags[[i]]) <= Emax)
-      bool <- bool1 && bool2
-      # bool <- (bnlearn::narcs(dags[[i]]) >= Emin) && (bnlearn::narcs(dags[[i]]) <= Emax)
-      if (isTRUE(bool)) {
-        Efreq <- bnlearn::arcs(dags[[i]]) %>%
-          as.data.frame() %>%
-          dplyr::mutate(freq = 1)
-        Efreq
-      } else {
-        NULL
-      }
-    }
-  if (is.null(Efreqs)) {
-    return(data.frame(from = character(), to = character(), freq = numeric()))
-  }
-  Efreqs %>%
-    dplyr::group_by(from, to) %>%
-    dplyr::summarise(freq = sum(freq)) %>%
-    as.data.frame() %>%
-    dplyr::mutate(edge = paste0(from, "~", to)) %>%
-    tibble::remove_rownames() %>%
-    tibble::column_to_rownames("edge")
-}
 
 #' Trim a DAG using relative absolute regression coefficients
 #'

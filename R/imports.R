@@ -7,4 +7,4 @@ NULL
 
 # Columns evaluated by dplyr/tidyr, the magrittr placeholder and foreach indices.
 utils::globalVariables(c(".", "arc", "dist", "edge", "freq", "from", "gene_id",
-                         "i", "i_smpl", "k", "param", "to"))
+                         "i", "k", "param", "to"))

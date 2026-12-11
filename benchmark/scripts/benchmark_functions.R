@@ -16,11 +16,11 @@ generateSimulationData <- function(n_nodes, data_type, seed = 42L,
     code <- vapply(book$cells, function(cell) {
       if (cell$cell_type == "code") paste(unlist(cell$source), collapse = "") else ""
     }, character(1))
-    definitions <- grep("models <- c(", code, fixed = TRUE, value = TRUE)
+    definitions <- grep("ref_nets <- c(", code, fixed = TRUE, value = TRUE)
     if (length(definitions) != 1L) stop("Expected one reference network definition block.")
     expr <- parse(text = definitions)
     assignment <- Filter(function(x) is.call(x) && identical(x[[1L]], as.name("<-")) &&
-                           identical(x[[2L]], as.name("models")), as.list(expr))
+                           identical(x[[2L]], as.name("ref_nets")), as.list(expr))
     model <- as.list(assignment[[1L]][[3L]])[[id]]
     if (!is.character(model) || length(model) != 1L) stop("Missing reference network for ", id)
     ref <- bnlearn::model2network(model)
@@ -36,7 +36,7 @@ generateSimulationData <- function(n_nodes, data_type, seed = 42L,
 }
 
 buildCausFateNet <- function(dag_smpl, node_names, freq_cutoff = NULL, mem) {
-  votes <- causfate::combineDAGsmpl(dag_smpl, ncores = 1, model_averaging = "joint")
+  votes <- causfate::combineDAGs(dag_smpl)
   if (!is.null(freq_cutoff)) votes <- votes[votes$freq > freq_cutoff, , drop = FALSE]
   kept <- causfate::local_pruning(votes, mem = mem)
   causfate::df2bn(kept, node_names = node_names, plot = FALSE)

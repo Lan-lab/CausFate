@@ -2,20 +2,36 @@
 % Please edit documentation in R/BNLearning_func.R
 \name{combineDAGs}
 \alias{combineDAGs}
-\title{Combine DAGs}
+\title{Count directed edges across candidate DAGs}
 \usage{
-combineDAGs(dags, Emin = NULL, Emax = NULL)
+combineDAGs(
+  dags,
+  Emin = NULL,
+  Emax = NULL,
+  model_averaging = c("joint", "two-tier"),
+  mem = NULL
+)
 }
 \arguments{
-\item{dags}{A list of network structures returned by \code{DG_grid()}.}
+\item{dags}{A list of candidate DAGs or a list of such lists, one per
+bootstrap sample, as returned by \code{\link[=BNLearning]{BNLearning()}}.}
 
-\item{Emin}{Minimum number of arcs required for a network to be retained.}
+\item{Emin, Emax}{Optional inclusive lower and upper bounds on the number
+of edges in a candidate DAG.}
 
-\item{Emax}{Maximum number of arcs allowed for a network to be retained.}
+\item{model_averaging}{\code{"joint"} (default) pools all candidate DAGs.
+\code{"two-tier"} first applies local pruning within each bootstrap sample,
+then sums the counts of the surviving edges across samples. Both
+settings pool a single flat list directly.}
+
+\item{mem}{State means for resolving reciprocal ties within samples
+in \code{"two-tier"} mode.}
 }
 \value{
-A data frame containing the summarized network structure.
+A data frame with columns \code{from}, \code{to} and \code{freq}.
 }
 \description{
-Combine network structures after filtering them by their numbers of arcs.
+Pool edge counts across the retained candidates. Apply the edge-count
+bounds to each candidate before pooling. Pass the result to
+\code{local_pruning()} to obtain an acyclic consensus.
 }

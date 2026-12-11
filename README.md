@@ -82,7 +82,7 @@ dag <- learnDAG(HMR, root = "LTHSC", ugMethod = "slopcor")  # optionally use ugM
 
 Use `plotGraph(dag, ref = ref_net)` to compare an inferred network with a reference. Rgraphviz draws the reference layout and curves. Pass a named list of inferred networks to compare methods at the same node positions. Without a reference, Rgraphviz lays out each network independently.
 
-See `?learnDAG`, `?BNLearning`, `?local_pruning` and `?trimDAG` for feature selection, alternative skeleton settings and refinement.
+Use `BNLearning()` to inspect the candidate DAGs and `combineDAGs()` to count their edges. Both `learnDAG()` and `combineDAGs()` use joint averaging by default. Set `model_averaging = "two-tier"` to prune within each bootstrap sample before pooling edge counts.
 
 ## Perturbation options
 

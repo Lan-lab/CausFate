@@ -21,7 +21,8 @@ learnDAG(
   seed = 42,
   n_features = 2000L,
   trim = TRUE,
-  plot = FALSE
+  plot = FALSE,
+  model_averaging = c("joint", "two-tier")
 )
 }
 \arguments{
@@ -67,12 +68,17 @@ Use NULL for an already selected feature or PC axis, preserving row order.}
 Set FALSE to return the raw acyclic graph for a separate case-specific trim.}
 
 \item{plot}{Logical; display the returned network.}
+
+\item{model_averaging}{\code{"joint"} (default) pools all candidate DAGs.
+\code{"two-tier"} first applies local pruning within each bootstrap sample,
+then sums the counts of the surviving edges across samples. Both
+settings pool a single flat list directly.}
 }
 \value{
 A bn object containing every input state.
 }
 \description{
-Aggregate candidate graphs by joint voting, remove cycles, then prune once
+By default, pool candidate graphs by joint voting, remove cycles and refine once
 on all selected features using unsampled state means.
 }
 \details{
