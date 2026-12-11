@@ -11,7 +11,7 @@ CAUSFATE_SKELETON=cmi2ni Rscript benchmark/simulation_causfate.R Dense_5
 Rscript benchmark/simulation_causfate.R all
 ```
 
-Choose a graph ID such as `Sparse_5`, `Tree_5`, `Dense_5` or `Disconnected_5`. Each family supports 3–9 states. The script generates Gaussian expression values and transition labels with the public generator and its reference edge table. A transition cell receives the state of the endpoint with the larger mixture weight. The disconnected graphs serve as additional edge-free controls. For both Gaussian and count data, follow the [generation and network benchmarking notebooks](../reproduction/simulations/).
+Choose a graph ID such as `Sparse_5`, `Tree_5`, `Dense_5` or `Disconnected_5`. Each family supports 3–9 states. The script generates Gaussian expression values and transition labels with the public generator and its reference edge table. A transition cell receives the state of the endpoint with the larger mixture weight. The disconnected graphs serve as additional edge-free controls. For both Gaussian and count data, follow the [simulation benchmark notebook](../reproduction/simulations/generate_datasets.ipynb).
 
 The example keeps all 500 simulated features in generator order and sets A as the root by default. It uses seed 42, ten draws with replacement at each state's original size, 20 SLOPcor skeleton densities (0.05–1), and hill climbing. CMI2NI uses 20 thresholds (0.05–0.24). All 200 candidates contribute to the joint edge count. `local_pruning()` resolves ambiguous reciprocal votes on the full-data state means. `trimDAG()` refines states with at least two parents using a coefficient-share cutoff of 0.3.
 

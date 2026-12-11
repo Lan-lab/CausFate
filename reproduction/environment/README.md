@@ -25,7 +25,7 @@ R CMD INSTALL --install-tests --library="$R_LIBS_USER" .
 Rscript --vanilla reproduction/environment/validate.R --with-hmr
 ```
 
-The validation script checks both datasets, bulk graph learning and signed single-feature effects. For the simulations alone, the generation guide gives a smaller five-package setup. [Simulation setup](../simulations/README.md)
+The validation script checks both datasets, bulk graph learning and signed single-feature effects. The simulation guide describes the atlas input and the four- and nine-method benchmark options. [Simulation setup](../simulations/README.md)
 
 ## Run R notebooks
 
