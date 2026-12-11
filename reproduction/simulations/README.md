@@ -1,6 +1,10 @@
 # Simulation benchmark
 
-The [executed R notebook](simulation_benchmark.ipynb) generates the data, learns networks, plots the inferred and reference graphs, computes five reconstruction metrics and tests paired differences. The network panels, metric barplots and tables appear inline. In an interactive session, the generated datasets, fitted networks and test results are available as `datasets`, `networks` and `tests`.
+The [executed notebook](simulation_benchmark.ipynb) benchmarks nine methods on the same Gaussian and count datasets.
+
+1. **Data generation** creates both types of data from the same reference networks.
+2. **Network learning benchmark** supplies state A as the root and displays inferred networks, metric barplots and paired tests.
+3. **Root-free network learning benchmark** refits each method without a designated root. A lollipop plot compares mean scores under the two settings.
 
 | Mode | Reference graphs | Gaussian datasets | Count datasets |
 | --- | --- | ---: | ---: |
@@ -13,22 +17,20 @@ Run the setup commands from the root of a [CausFate checkout](https://github.com
 
 ### R and Jupyter
 
-The recorded environment uses R 4.4.3 and Python 3.10. Building R packages from source requires a C++ compiler and the system libraries for the R dependencies, including ZeroMQ for IRkernel. Install CausFate and register the R kernel in a Jupyter environment.
+The notebook uses R 4.4.3 and Jupyter under Python 3.10. Install CausFate and register the R kernel in a Jupyter environment.
 
 ```sh
 python3.10 -m venv .causfate-jupyter
 . .causfate-jupyter/bin/activate
 python -m pip install -r reproduction/environment/notebook-python-3.10.txt
-Rscript -e 'install.packages(c("remotes", "BiocManager", "IRkernel", "data.table", "digest", "ggplot2"), repos="https://cloud.r-project.org")'
+Rscript -e 'install.packages(c("remotes", "BiocManager", "IRkernel", "data.table", "digest", "ggplot2", "patchwork"), repos="https://cloud.r-project.org")'
 Rscript -e 'BiocManager::install(c("graph", "Rgraphviz"), ask=FALSE, update=FALSE)'
 Rscript -e 'remotes::install_version("bnlearn", version="4.9.4", repos="https://cloud.r-project.org", upgrade="never")'
 Rscript -e 'remotes::install_github("Lan-lab/CausFate", upgrade="never")'
 Rscript -e 'IRkernel::installspec(name="ir", displayname="R (CausFate)", prefix=Sys.getenv("VIRTUAL_ENV"))'
 ```
 
-For the four R methods (CausFate, MMHC, RSMAX2 and H2PC), set `CAUSFATE_SIM_METHODS=r` and continue to [Run the notebook](#run-the-notebook). Set `CAUSFATE_SIM_METHODS=all` for the nine-method run and install the following dependencies.
-
-### Additional comparators
+### Java and Python for the benchmark
 
 PC-stable uses bnlearn. FGES uses causalDisco 1.2.1 and Tetrad 7.6.10. Set `JAVA_HOME` to your JDK 21 installation before running these commands. Keep the environment variables set when starting Jupyter.
 
@@ -43,12 +45,12 @@ Rscript -e 'causalDisco::install_tetrad()'
 Rscript -e 'print(causalDisco::verify_tetrad())'
 ```
 
-NOTEARS, GOLEM and DAG-GNN use a separate Python environment. The recorded run used CPU versions of the packages.
+NOTEARS, GOLEM and DAG-GNN use a separate Python 3.9 environment. The benchmark uses PyTorch 1.13.1 on CPU with seed 42. DAG-GNN results can vary with the numerical environment.
 
 ```sh
-python3.10 -m venv .causfate-comparators
+python3.9 -m venv .causfate-comparators
 export CAUSFATE_GRADIENT_PYTHON="$PWD/.causfate-comparators/bin/python"
-"$CAUSFATE_GRADIENT_PYTHON" -m pip install --extra-index-url https://download.pytorch.org/whl/cpu -r reproduction/environment/comparator-python-3.10.txt
+"$CAUSFATE_GRADIENT_PYTHON" -m pip install --extra-index-url https://download.pytorch.org/whl/cpu -r reproduction/environment/comparator-python-3.9.txt
 "$CAUSFATE_GRADIENT_PYTHON" -m pip check
 ```
 
@@ -64,13 +66,16 @@ cd reproduction/simulations
 jupyter execute --timeout=-1 --inplace simulation_benchmark.ipynb
 ```
 
-The default run fits four methods on 84 datasets. Set these environment variables before starting Jupyter to change the run.
+Both modes fit all nine methods under both root settings. The full run uses 84 datasets. Set these environment variables before starting Jupyter to change the run.
 
 | Variable | Options |
 | --- | --- |
 | `CAUSFATE_SIM_MODE` | `full` (default) or `small` for one three-node tree per cohort |
-| `CAUSFATE_SIM_METHODS` | `all` for nine methods or `r` (default) for the four R methods |
-| `CAUSFATE_SIM_WORKERS` | Number of workers for the R methods. Use one worker for all nine methods. |
+| `CAUSFATE_SIM_WORKERS` | Number of independent R processes, default 1. Each worker starts its own JVM. |
+
+## Network panels
+
+Set `shown_methods` and `show_nets` in the first code cell. For example, `show_nets <- c("Tree_4", "Dense_8")` selects two networks. After fitting, rerun that cell and Sections 2.2 and 3.2 to change which networks appear. The default panels show a reference row and all nine methods for sparse, tree and dense networks with 3 and 9 states. The count panels use the first realization. The metric plots and paired tests cover all fitted methods. The tables and plots show Recall, Precision, Relaxed precision, Jaccard index and Hamming distance in that order.
 
 ## Data and plots
 
@@ -78,8 +83,8 @@ Both data models use the same [reference edges](reference_edges.csv). Each datas
 
 The notebook checks matrix and label fingerprints for [Gaussian](gaussian_fingerprints.csv) and [count](count_fingerprints.csv) data. Gaussian expression is checked at six decimal places and bitwise agreement is also reported. Count matrices and state labels must match exactly.
 
-Each dot in the metric plots represents one reference graph. Count realizations are averaged within graph before calculating the overall mean and standard deviation. Paired two-sided Wilcoxon signed-rank tests compare CausFate with each comparator across the same reference graphs.
+Each dot over a bar represents one reference graph. In the lollipop plot, each line connects a method’s root-informed and root-free means. Count realizations are averaged within graph before calculating the overall mean and standard deviation. Paired two-sided Wilcoxon signed-rank tests compare CausFate with each comparator across the same reference graphs.
 
 ## Recorded environments
 
-The [notebook R lockfile](../environment/notebook-renv.lock) and [core R lockfile](../environment/renv.lock) record the package versions for the R workflows. The [Jupyter dependencies](../environment/notebook-python-3.10.txt) and [comparator dependencies](../environment/comparator-python-3.10.txt) are pinned separately. The optional [CellOracle environment](../environment/celloracle-python-3.10.txt) is used for GRN perturbation analyses.
+The [notebook R lockfile](../environment/notebook-renv.lock) and [core R lockfile](../environment/renv.lock) record the package versions for the R workflows. The [Jupyter dependencies](../environment/notebook-python-3.10.txt) and [comparator dependencies](../environment/comparator-python-3.9.txt) are pinned separately. The optional [CellOracle environment](../environment/celloracle-python-3.10.txt) is used for GRN perturbation analyses.

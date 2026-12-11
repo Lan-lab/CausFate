@@ -10,28 +10,35 @@
 #' @param references Named list of reference edge tables with from and to
 #'   columns. Layouts cover Sparse, Tree and Dense networks with 3 to 9 nodes.
 #' @param node_labels Draw the state letters inside nodes.
+#' @param methods Method names in display order. Defaults to all fitted methods.
+#' @param graphs Simulation graph IDs in display order. Defaults to all supplied graphs.
 #' @return Invisibly returns NULL. The comparison is drawn on the current device.
 #' @export
-plotSimulationNetworks <- function(networks, references, node_labels = FALSE) {
+plotSimuNets <- function(networks, references, node_labels = FALSE,
+                         methods = NULL, graphs = names(networks)) {
     layouts <- utils::read.csv(system.file("extdata", "simulation_node_layouts.csv",
                                            package = "causfate", mustWork = TRUE))
-    ids <- names(networks)
-    if (!length(ids) || anyDuplicated(ids) ||
-        !all(ids %in% intersect(layouts$graph, names(references)))) {
-        stop("Supply named simulation graphs and a reference edge table for each graph.")
+    if (!is.character(graphs) || !length(graphs) || anyNA(graphs) || anyDuplicated(graphs) ||
+        !all(graphs %in% names(networks)) || !all(graphs %in% names(references)) ||
+        !all(graphs %in% layouts$graph)) {
+        stop("Choose distinct simulation graph IDs with fitted networks and references.")
     }
-    methods <- names(networks[[1L]])
-    if (!length(methods) || any(!nzchar(methods)) || anyDuplicated(methods) ||
-        !all(vapply(networks, function(x) setequal(names(x), methods), logical(1)))) {
-        stop("Supply the same named methods for every graph.")
+    if (is.null(methods)) methods <- names(networks[[graphs[1L]]])
+    if (!is.character(methods) || !length(methods) || anyNA(methods) ||
+        any(!nzchar(methods)) || anyDuplicated(methods)) {
+        stop("Choose at least one method and supply distinct method names.")
+    }
+    for (id in graphs) {
+        missing <- setdiff(methods, names(networks[[id]]))
+        if (length(missing)) stop("Missing methods for ", id, ": ", paste(missing, collapse = ", "))
     }
 
     old <- graphics::par(no.readonly = TRUE)
     on.exit(graphics::par(old), add = TRUE)
-    graphics::par(mfrow = c(length(methods) + 1L, length(ids)), mar = c(.2, .3, .4, .3),
+    graphics::par(mfrow = c(length(methods) + 1L, length(graphs)), mar = c(.2, .3, .4, .3),
                   oma = c(.2, 4.6, 1.5, .2), xaxs = "i", yaxs = "i", cex = 1)
     for (row in seq_along(c("Reference", methods))) {
-        for (id in ids) {
+        for (id in graphs) {
             nodes <- layouts[layouts$graph == id, ]
             states <- nodes$node
             ref <- as.matrix(references[[id]][, c("from", "to"), drop = FALSE])
@@ -48,7 +55,7 @@ plotSimulationNetworks <- function(networks, references, node_labels = FALSE) {
             }
             simulation_panel(edges, nodes, a, reach, node_labels)
             if (row == 1L) graphics::mtext(sub("_", " ", id), side = 3, line = .15, cex = .95)
-            if (id == ids[1L]) {
+            if (id == graphs[1L]) {
                 graphics::mtext(c("Reference", methods)[row], side = 2, las = 1,
                                 line = .2, cex = .82, adj = 1, padj = .5)
             }
