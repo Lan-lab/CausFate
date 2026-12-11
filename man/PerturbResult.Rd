@@ -166,3 +166,7 @@ its expression by the ratio selected with \code{perturb}. Use \code{perturb = "d
 feature deletion or \code{perturb = "permutation"} for random permutation
 across cells.
 }
+\details{
+Single-feature perturbations run in R. For \code{perturbation = "GRN"}, see
+\code{\link[=PrepareCellOracle]{PrepareCellOracle()}} for the CellOracle environment and \code{reticulate} setup.
+}

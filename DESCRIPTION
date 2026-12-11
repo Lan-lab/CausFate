@@ -19,8 +19,8 @@ Imports: bnlearn, corpcor, doParallel, dplyr, foreach, graph, graphics,
     tidyselect, utils
 Suggests: reticulate, transport
 LinkingTo: Rcpp
-SystemRequirements: C++ compiler, BLAS, LAPACK; optional Python 3 with
-    CellOracle for GRN perturbation
+SystemRequirements: C++ compiler, BLAS, LAPACK. Optional GRN perturbation
+    uses Python and CellOracle (tested with Python 3.10.12 and CellOracle 0.18.0).
 Depends: R (>= 4.1.0)
 LazyData: true
 LazyDataCompression: gzip

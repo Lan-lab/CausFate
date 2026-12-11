@@ -18,13 +18,28 @@ generateBayesianParams <- function(ref_net, intercept_coef = 5, parent_coef = 2,
   out
 }
 
-gaussian_graph <- function(id, edges, seed = 42L) {
-    nodes <- LETTERS[seq_len(as.integer(sub(".*_", "", id)))]
-    network <- bnlearn::empty.graph(nodes)
-    if (nrow(edges)) {
-        bnlearn::arcs(network) <- as.matrix(edges)
-        stopifnot(identical(unname(bnlearn::arcs(network)), unname(as.matrix(edges))))
-    }
+# The order of transitions determines which random draws each edge receives.
+# Index dense transitions by child, then parent, to reproduce the seeded draws.
+transition_edges <- function(id, network) {
+    edges <- as.data.frame(bnlearn::arcs(network), stringsAsFactors = FALSE)
+    edges <- edges[order(edges$to, edges$from, method = "radix"), , drop = FALSE]
+    draw_order <- switch(id,
+        Dense_3 = c(1, 3, 2),
+        Dense_4 = c(1, 3, 5, 2, 4),
+        Dense_5 = c(1, 2, 4, 6, 3, 5),
+        Dense_6 = c(1, 3, 5, 7, 2, 4, 6, 8),
+        Dense_7 = c(1, 2, 4, 8, 6, 10, 3, 7, 5, 9),
+        Dense_8 = c(1, 2, 4, 6, 8, 10, 11, 3, 5, 7, 9),
+        Dense_9 = c(1, 2, 4, 6, 8, 10, 11, 12, 3, 5, 7, 9),
+        seq_len(nrow(edges))
+    )
+    stopifnot(setequal(draw_order, seq_len(nrow(edges))))
+    edges[draw_order, , drop = FALSE]
+}
+
+gaussian_graph <- function(id, network, seed = 42L) {
+    nodes <- bnlearn::nodes(network)
+    edges <- transition_edges(id, network)
     stopifnot(bnlearn::acyclic(network))
     set.seed(seed)
     expressions <- lapply(seq_len(500L), function(i) {

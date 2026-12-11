@@ -84,3 +84,6 @@ A list compatible with the output of \code{PerturbResult()}.
 \description{
 CellOracle-based GRN perturbation
 }
+\details{
+See \code{\link[=PrepareCellOracle]{PrepareCellOracle()}} for the Python environment and \code{reticulate} setup.
+}

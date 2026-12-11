@@ -58,3 +58,8 @@ A list containing the Oracle and Links objects and their file paths.
 The neighbourhood size for CellOracle training is 2.5 percent of training cells,
 rounded down and bounded between two (where possible) and the cell count minus one.
 }
+\details{
+Install the R package \code{reticulate} and set \code{RETICULATE_PYTHON} before starting
+R. The \href{https://github.com/Lan-lab/CausFate#optional-grn-based-perturbation}{installation guide}
+uses the same Python 3.10.12 environment for CellOracle 0.18.0 and Jupyter.
+}

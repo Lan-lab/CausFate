@@ -13,11 +13,11 @@ The [executed notebook](simulation_benchmark.ipynb) benchmarks nine methods on t
 
 ## Installation
 
-Run the setup commands from the root of a [CausFate checkout](https://github.com/Lan-lab/CausFate). The notebook uses the [reference edges](reference_edges.csv) and [benchmark scripts](scripts/) in this repository.
+Run the setup commands from the root of a [CausFate checkout](https://github.com/Lan-lab/CausFate). The notebook reads the [reference networks](reference_networks.csv) and [benchmark scripts](scripts/) from this repository.
 
 ### R and Jupyter
 
-Jupyter, the Python comparators and CellOracle share one [Python environment](../environment/requirements.txt). If you already created `.venv` for CausFate, skip this installation block.
+The three notebooks use CausFate 1.1.0 with [R 4.4.3](../environment/renv.lock) and IRkernel 1.3.2. Jupyter, the Python comparators and CellOracle share one [Python 3.10.12 environment](../environment/requirements.txt) on Linux x86-64. If you already created `.venv` for CausFate, skip this installation block.
 
 ```sh
 python3.10 -m venv .venv
@@ -29,7 +29,7 @@ python -m pip install --find-links https://download.pytorch.org/whl/cpu/torch/ -
 python -m pip check
 ```
 
-Activate the environment and register the R kernel.
+Activate the environment, install CausFate and register the R kernel.
 
 ```sh
 . .venv/bin/activate
@@ -39,6 +39,8 @@ Rscript -e 'remotes::install_version("bnlearn", version="4.9.4", repos="https://
 Rscript -e 'remotes::install_github("Lan-lab/CausFate", upgrade="never")'
 Rscript -e 'IRkernel::installspec(name="ir", displayname="R (CausFate)", prefix=Sys.getenv("VIRTUAL_ENV"))'
 ```
+
+For the [HMMA](../tutorials/bulk.ipynb) and [HMR](../tutorials/single-cell.ipynb) tutorials, run `jupyter lab` from the repository root and select **R (CausFate)**. The remaining steps apply to the nine-method benchmark.
 
 ### Java for FGES
 
@@ -80,12 +82,10 @@ Set `shown_methods` and `show_nets` in the first code cell to choose the methods
 
 ## Data and plots
 
-Both data models use the same [reference edges](reference_edges.csv). Each dataset contains 500 features, 50 endpoint cells per state and 100 transition cells per edge. The [Gaussian generator](scripts/gaussian.R) provides continuous expression profiles and transition positions. The count model reuses those positions and calibrates expression and sequencing depth using the 5,035 cells from mouse M1 in the regional intestinal atlas. The notebook caches the source file in `cache/`. Use `CAUSFATE_SIM_CACHE` for a different cache directory or `CAUSFATE_HABER_GZ` for an existing compressed copy. [Haber et al., Nature (2017)](https://doi.org/10.1038/nature24489) · [GEO regional UMI counts](https://ftp.ncbi.nlm.nih.gov/geo/series/GSE92nnn/GSE92332/suppl/GSE92332_Regional_UMIcounts.txt.gz)
+The [reference table](reference_networks.csv) lists one bnlearn model string per DAG, including isolated nodes. For example, `[A][B|A][C][D]` represents A → B with C and D isolated. In `[D|A:B]`, A and B are both parents of D.
 
-The notebook checks matrix and label fingerprints for [Gaussian](gaussian_fingerprints.csv) and [count](count_fingerprints.csv) data. Gaussian expression is checked at six decimal places and bitwise agreement is also reported. Count matrices and state labels must match exactly.
+Both simulations use these 21 networks. Each dataset contains 500 features, 50 endpoint cells per state and 100 transition cells per edge. The [Gaussian generator](scripts/gaussian.R) provides continuous expression profiles and transition positions. The count model reuses those positions and calibrates expression and sequencing depth using the 5,035 cells from mouse M1 in the regional intestinal atlas. The notebook caches the source file in `cache/`. Use `CAUSFATE_SIM_CACHE` for a different cache directory or `CAUSFATE_HABER_GZ` for an existing compressed copy. [Haber et al., Nature (2017)](https://doi.org/10.1038/nature24489) · [GEO regional UMI counts](https://ftp.ncbi.nlm.nih.gov/geo/series/GSE92nnn/GSE92332/suppl/GSE92332_Regional_UMIcounts.txt.gz)
+
+The [Gaussian](gaussian_fingerprints.csv) and [count](count_fingerprints.csv) files contain SHA-256 checksums for verifying the generated matrices and cell labels. Gaussian expression is checked at six decimal places and bitwise agreement is also reported. Count matrices and state labels must match exactly.
 
 Each dot over a bar represents one reference graph. In the lollipop plot, each line connects a method’s root-informed and root-free means. Count realizations are averaged within graph before calculating the overall mean and standard deviation. Paired two-sided Wilcoxon signed-rank tests compare CausFate with each comparator across the same reference graphs.
-
-## Recorded versions
-
-The three notebooks use CausFate 1.1.0 with [R 4.4.3](../environment/renv.lock) and [Python 3.10.12](../environment/requirements.txt) on Linux x86-64. The Python environment includes NumPy 1.26.4, SciPy 1.12.0, PyTorch 1.13.1+cpu, gCastle 1.0.4 and CellOracle 0.18.0.

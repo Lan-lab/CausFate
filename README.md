@@ -13,6 +13,8 @@ The simulation notebook compares nine methods with and without a designated root
 
 ## Installation
 
+Network learning and single-feature knockout run in R. The [R package versions](environment/renv.lock) were tested with R 4.4.3.
+
 ```r
 install.packages(c("BiocManager", "remotes"))
 BiocManager::install(c("graph", "Rgraphviz"))
@@ -22,7 +24,7 @@ remotes::install_github("Lan-lab/CausFate", upgrade = "never")
 
 ### Optional GRN-based perturbation
 
-GRN-based perturbation uses [CellOracle](https://morris-lab.github.io/CellOracle.documentation/installation/index.html). The notebooks and CellOracle share one [Python 3.10 environment](environment/requirements.txt). From the repository root, set it up once on Linux x86-64.
+GRN-based perturbation uses [CellOracle](https://morris-lab.github.io/CellOracle.documentation/installation/index.html) 0.18.0 through the R package `reticulate`. CellOracle, Jupyter and the simulation benchmark share one [Python 3.10.12 environment](environment/requirements.txt). Set it up once from the repository root on Linux x86-64. If you already set up the [notebooks](benchmark/README.md#r-and-jupyter), reuse their `.venv`.
 
 ```sh
 python3.10 -m venv .venv
@@ -34,7 +36,13 @@ python -m pip install --find-links https://download.pytorch.org/whl/cpu/torch/ -
 python -m pip check
 ```
 
-To use it in R, run these commands from the repository root before starting R in the same shell.
+Install `reticulate` once in R.
+
+```r
+remotes::install_version("reticulate", version = "1.47.0", upgrade = "never")
+```
+
+Before starting R, select this environment in the same shell.
 
 ```sh
 . .venv/bin/activate

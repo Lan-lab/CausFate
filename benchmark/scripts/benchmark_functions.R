@@ -1,19 +1,22 @@
 # Generate the same Gaussian expression matrix and state labels as the
 # simulation notebook. The additional disconnected controls have no edges.
 generateSimulationData <- function(n_nodes, data_type, seed = 42L,
-                                   simulation_dir = if (file.exists("benchmark/reference_edges.csv")) "benchmark" else ".") {
+                                   simulation_dir = if (file.exists("benchmark/reference_networks.csv")) "benchmark" else ".") {
   families <- c(discrete = "Disconnected", disconnected = "Disconnected",
                 sparse = "Sparse", tree = "Tree", dense = "Dense")
   stopifnot(length(n_nodes) == 1L, n_nodes %in% 3:9,
             length(data_type) == 1L, data_type %in% names(families))
   id <- paste(families[[data_type]], n_nodes, sep = "_")
-  reference <- utils::read.csv(file.path(simulation_dir, "reference_edges.csv"))
-  edges <- reference[reference$id == id, c("from", "to"), drop = FALSE]
-  if (!nrow(edges) && families[[data_type]] != "Disconnected") stop("Missing reference for ", id)
   source(file.path(simulation_dir, "scripts", "gaussian.R"), local = TRUE)
-  sim <- gaussian_graph(id, edges, seed = seed)
-  ref <- bnlearn::empty.graph(sim$nodes)
-  if (nrow(edges)) bnlearn::arcs(ref) <- as.matrix(edges)
+  if (families[[data_type]] == "Disconnected") {
+    ref <- bnlearn::empty.graph(LETTERS[seq_len(n_nodes)])
+  } else {
+    reference <- utils::read.csv(file.path(simulation_dir, "reference_networks.csv"))
+    model <- reference$model[reference$id == id]
+    if (length(model) != 1L) stop("Expected one reference network for ", id)
+    ref <- bnlearn::model2network(model)
+  }
+  sim <- gaussian_graph(id, ref, seed = seed)
 
   # Signed continuous expression is already on the analysis scale.
   assay <- SeuratObject::CreateAssayObject(data = sim$x)
@@ -516,10 +519,7 @@ configureGradientBenchmark <- function(
     script_dir
 ) {
   if (!nzchar(python)) {
-    stop(
-      "Set CAUSFATE_GRADIENT_PYTHON to the ",
-      "gradient environment's Python executable."
-    )
+    stop("Set CAUSFATE_GRADIENT_PYTHON to the Python executable in the shared .venv.")
   }
   
   # Keep the executable inside its virtual environment. Resolving a venv's
@@ -932,7 +932,7 @@ benchmarkSimulationDataset <- function(
     overwrite = FALSE,
     gradient_config = defaultGradientConfig(),
     ugMethod = c("slopcor", "cmi2ni"),
-    simulation_dir = if (file.exists("benchmark/reference_edges.csv")) "benchmark" else "."
+    simulation_dir = if (file.exists("benchmark/reference_networks.csv")) "benchmark" else "."
 ) {
   ugMethod <- match.arg(ugMethod)
   dataset <- paste(n_nodes, data_type, sep = "_")

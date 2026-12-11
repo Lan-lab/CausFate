@@ -58,6 +58,11 @@ ref_grn <- function(prior, n_pca_dims = 50, alpha = 10,
 #' The neighbourhood size for CellOracle training is 2.5 percent of training cells,
 #' rounded down and bounded between two (where possible) and the cell count minus one.
 #'
+#' @details
+#' Install the R package `reticulate` and set `RETICULATE_PYTHON` before starting
+#' R. The [installation guide](https://github.com/Lan-lab/CausFate#optional-grn-based-perturbation)
+#' uses the same Python 3.10.12 environment for CellOracle 0.18.0 and Jupyter.
+#'
 #' @param object A Seurat object.
 #' @param base_GRN A base GRN data frame or file path.
 #' @param save_dir Directory in which to save the Oracle and Links files.
@@ -265,6 +270,9 @@ def _ciber_make_anndata(x, cells, genes, groups, embedding, groupby):
 
 
 #' CellOracle-based GRN perturbation
+#'
+#' @details
+#' See [PrepareCellOracle()] for the Python environment and `reticulate` setup.
 #'
 #' @param object A Seurat object.
 #' @param net_struc A cell-type DAG.
@@ -1207,6 +1215,10 @@ complete_ko_coefficients <- function(grn, object, dag, assay, layer, group.by, g
 #' its expression by the ratio selected with `perturb`. Use `perturb = "deletion"` for
 #' feature deletion or `perturb = "permutation"` for random permutation
 #' across cells.
+#'
+#' @details
+#' Single-feature perturbations run in R. For `perturbation = "GRN"`, see
+#' [PrepareCellOracle()] for the CellOracle environment and `reticulate` setup.
 #'
 #' @param dag Cell-state DAG supplied as a `bnlearn` network structure.
 #' @param net_struc Previous name of `dag`.
