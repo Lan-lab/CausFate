@@ -10,7 +10,7 @@ Authors@R:
   )
 Description: Using topology-optimized Bayesian networks and structural causal model 
   to infer causal cellular networks and identify cell-fate determining genes.
-License: MIT + file LICENSE
+License: file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Imports: bnlearn, corpcor, doParallel, dplyr, foreach, graph, graphics,
