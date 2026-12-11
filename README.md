@@ -2,14 +2,13 @@
 
 CausFate is an R package for reconstructing directed cell-state transition networks and prioritizing candidate fate determinants. It fits a network to cell-state profiles, perturbs individual features or propagates perturbations through a gene regulatory network (GRN), and ranks features by their effects on transitions.
 
-## Notebooks and data
+## Tutorials
 
-| Task | Start here |
-|---|---|
-| Generate simulated data and benchmark nine methods | [Simulation notebook](benchmark/simulation_benchmark.ipynb)<br>[Setup and data sources](benchmark/README.md) |
-| Learn a cell-state network and rank genes | [HMR single-cell tutorial](tutorials/single-cell.ipynb)<br>[HMMA bulk tutorial](tutorials/bulk.ipynb) |
+- [Simulation benchmark](benchmark/simulation_benchmark.ipynb) — Generate simulated datasets and compare nine network-learning methods.
+- [Single-cell RNA-seq (HMR)](tutorials/single-cell.ipynb) — Learn a cell-state network and prioritize genes.
+- [Bulk expression (HMMA)](tutorials/bulk.ipynb) — Learn a cell-state network and prioritize genes.
 
-The simulation notebook compares nine methods with and without a designated root. It generates one Gaussian dataset and three count datasets for each of 21 reference DAGs.
+See [Setup and data sources](benchmark/README.md) for the simulation benchmark.
 
 ## Installation
 
