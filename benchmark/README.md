@@ -17,12 +17,22 @@ Run the setup commands from the root of a [CausFate checkout](https://github.com
 
 ### R and Jupyter
 
-The notebook uses R 4.4.3 and Jupyter under Python 3.10.12. Install CausFate and register the R kernel in a Jupyter environment.
+Jupyter, the Python comparators and CellOracle share one [Python environment](../environment/requirements.txt). If you already created `.venv` for CausFate, skip this installation block.
 
 ```sh
-python3.10 -m venv .causfate-jupyter
-. .causfate-jupyter/bin/activate
-python -m pip install -r environment/notebook-python-3.10.txt
+python3.10 -m venv .venv
+. .venv/bin/activate
+python -m pip install --upgrade -c environment/requirements.txt pip
+python -m pip install -c environment/requirements.txt setuptools wheel Cython numpy pysam
+python -m pip install --no-build-isolation --no-deps -c environment/requirements.txt velocyto
+python -m pip install --find-links https://download.pytorch.org/whl/cpu/torch/ -r environment/requirements.txt
+python -m pip check
+```
+
+Activate the environment and register the R kernel.
+
+```sh
+. .venv/bin/activate
 Rscript -e 'install.packages(c("remotes", "BiocManager", "IRkernel", "data.table", "digest", "ggplot2", "patchwork"), repos="https://cloud.r-project.org")'
 Rscript -e 'BiocManager::install(c("graph", "Rgraphviz"), ask=FALSE, update=FALSE)'
 Rscript -e 'remotes::install_version("bnlearn", version="4.9.4", repos="https://cloud.r-project.org", upgrade="never")'
@@ -30,7 +40,7 @@ Rscript -e 'remotes::install_github("Lan-lab/CausFate", upgrade="never")'
 Rscript -e 'IRkernel::installspec(name="ir", displayname="R (CausFate)", prefix=Sys.getenv("VIRTUAL_ENV"))'
 ```
 
-### Java and Python for the benchmark
+### Java for FGES
 
 PC-stable uses bnlearn. FGES uses causalDisco 1.2.1 and Tetrad 7.6.10. Set `JAVA_HOME` to your JDK 21 installation before running these commands. Keep the environment variables set when starting Jupyter.
 
@@ -45,28 +55,19 @@ Rscript -e 'causalDisco::install_tetrad()'
 Rscript -e 'print(causalDisco::verify_tetrad())'
 ```
 
-NOTEARS, GOLEM and DAG-GNN use a separate Python 3.9.25 environment. The benchmark uses PyTorch 1.13.1 on CPU with seed 42. DAG-GNN results can vary with the numerical environment.
-
-```sh
-python3.9 -m venv .causfate-comparators
-export CAUSFATE_GRADIENT_PYTHON="$PWD/.causfate-comparators/bin/python"
-"$CAUSFATE_GRADIENT_PYTHON" -m pip install --extra-index-url https://download.pytorch.org/whl/cpu -r environment/comparator-python-3.9.txt
-"$CAUSFATE_GRADIENT_PYTHON" -m pip check
-```
-
-The Python adapters support root constraints during fitting. [NOTEARS](https://github.com/xunzheng/notears) · [gCastle](https://pypi.org/project/gcastle/1.0.4/)
-
 ## Run the notebook
 
-Open [simulation_benchmark.ipynb](simulation_benchmark.ipynb) with the R kernel and run all cells. To execute it from the repository root on the command line, use the following commands.
+From the repository root, activate the same environment and point the Python comparators to it. Run [simulation_benchmark.ipynb](simulation_benchmark.ipynb) with the R kernel in Jupyter or execute it from the command line.
 
 ```sh
+. .venv/bin/activate
+export CAUSFATE_GRADIENT_PYTHON="$VIRTUAL_ENV/bin/python"
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 cd benchmark
 jupyter execute --timeout=-1 --inplace simulation_benchmark.ipynb
 ```
 
-Both modes fit all nine methods under both root settings. The full run uses 84 datasets. Set these environment variables before starting Jupyter to change the run.
+Both modes fit all nine methods under both root settings. The [NOTEARS](https://github.com/xunzheng/notears), GOLEM and DAG-GNN adapters support root constraints during fitting. GOLEM and DAG-GNN use [gCastle](https://pypi.org/project/gcastle/1.0.4/) and CPU PyTorch with seed 42. The full run uses 84 datasets. Set these environment variables before starting Jupyter to change the run.
 
 | Variable | Options |
 | --- | --- |
@@ -87,10 +88,4 @@ Each dot over a bar represents one reference graph. In the lollipop plot, each l
 
 ## Recorded versions
 
-All three notebooks used CausFate 1.1.0 with R 4.4.3 and the same [R package versions](../environment/renv.lock). The Python environments were separate.
-
-| Task | Python | NumPy | Dependencies |
-| --- | --- | --- | --- |
-| Jupyter | 3.10.12 | 2.2.6 | [Notebook requirements](../environment/notebook-python-3.10.txt) |
-| NOTEARS, GOLEM and DAG-GNN | 3.9.25 | 1.23.5 | [Comparator requirements](../environment/comparator-python-3.9.txt) |
-| Optional GRN perturbation with CellOracle 0.18.0 | 3.10.12 | 1.26.4 | [CellOracle requirements](../environment/celloracle-python-3.10.txt) |
+The three notebooks use CausFate 1.1.0 with [R 4.4.3](../environment/renv.lock) and [Python 3.10.12](../environment/requirements.txt) on Linux x86-64. The Python environment includes NumPy 1.26.4, SciPy 1.12.0, PyTorch 1.13.1+cpu, gCastle 1.0.4 and CellOracle 0.18.0.

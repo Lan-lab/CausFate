@@ -40,6 +40,7 @@ fonttools==4.65.0
 formulaic==1.2.2
 fqdn==1.6.0
 ftpretty==0.4.0
+gcastle==1.0.4
 genomepy==0.16.4
 gimmemotifs==0.17.2
 goatools==1.6.9
@@ -162,6 +163,7 @@ texttable==1.7.2
 threadpoolctl==3.7.0
 tinycss2==1.5.1
 tomli==2.5.0
+torch==1.13.1+cpu
 tornado==6.5.10
 tqdm==4.70.1
 traitlets==5.16.1

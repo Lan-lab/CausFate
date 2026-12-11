@@ -22,14 +22,22 @@ remotes::install_github("Lan-lab/CausFate", upgrade = "never")
 
 ### Optional GRN-based perturbation
 
-GRN-based perturbation requires Python and [CellOracle](https://morris-lab.github.io/CellOracle.documentation/installation/index.html). Run the following commands from the repository root, then start R in the same shell.
+GRN-based perturbation uses [CellOracle](https://morris-lab.github.io/CellOracle.documentation/installation/index.html). The notebooks and CellOracle share one [Python 3.10 environment](environment/requirements.txt). From the repository root, set it up once on Linux x86-64.
 
 ```sh
-python3.10 -m venv .causfate-grn
-. .causfate-grn/bin/activate
-python -m pip install setuptools==70.3.0 wheel==0.48.0 Cython==0.29.37 numpy==1.26.4 pysam==0.24.1
-python -m pip install --no-build-isolation --no-deps velocyto==0.17.17
-python -m pip install -r environment/celloracle-python-3.10.txt
+python3.10 -m venv .venv
+. .venv/bin/activate
+python -m pip install --upgrade -c environment/requirements.txt pip
+python -m pip install -c environment/requirements.txt setuptools wheel Cython numpy pysam
+python -m pip install --no-build-isolation --no-deps -c environment/requirements.txt velocyto
+python -m pip install --find-links https://download.pytorch.org/whl/cpu/torch/ -r environment/requirements.txt
+python -m pip check
+```
+
+To use it in R, run these commands from the repository root before starting R in the same shell.
+
+```sh
+. .venv/bin/activate
 export RETICULATE_PYTHON="$VIRTUAL_ENV/bin/python"
 ```
 
