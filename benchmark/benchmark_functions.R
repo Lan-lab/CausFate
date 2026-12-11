@@ -920,115 +920,6 @@ benchmarkGradientNets <- function(
   out
 }
 
-colorEdges <- function(
-    net,
-    ref,
-    node_col,
-    main = ""
-) {
-  node_col <- node_col[
-    bnlearn::nodes(net)
-  ]
-  
-  node_col[is.na(node_col)] <- "#D9D9D9"
-  
-  if (bnlearn::narcs(net) == 0) {
-    g <- igraph::make_empty_graph(
-      n = length(
-        bnlearn::nodes(net)
-      ),
-      directed = TRUE
-    )
-    
-    igraph::V(g)$name <- bnlearn::nodes(net)
-    
-    plot(
-      g,
-      layout = igraph::layout_in_circle(g),
-      vertex.color = node_col[igraph::V(g)$name],
-      vertex.label = igraph::V(g)$name,
-      vertex.size = 35,
-      vertex.frame.color = "black",
-      edge.arrow.size = 0.5,
-      main = main
-    )
-    
-    return(
-      invisible(NULL)
-    )
-  }
-  
-  ref_arcs <- as.data.frame(
-    bnlearn::arcs(ref)
-  )
-  
-  ref_names <- paste0(
-    ref_arcs$from,
-    "~",
-    ref_arcs$to
-  )
-  
-  dist <- igraph::distances(
-    bnlearn::as.igraph(ref),
-    mode = "out"
-  )
-  
-  learned <- as.data.frame(
-    bnlearn::arcs(net)
-  )
-  
-  learned_names <- paste0(
-    learned$from,
-    "~",
-    learned$to
-  )
-  
-  learned_dist <- dist[
-    cbind(
-      match(
-        learned$from,
-        rownames(dist)
-      ),
-      match(
-        learned$to,
-        colnames(dist)
-      )
-    )
-  ]
-  
-  edge_col <- ifelse(
-    learned_names %in% ref_names,
-    "black",
-    ifelse(
-      is.finite(learned_dist),
-      "#C9C9C9",
-      "red"
-    )
-  )
-  
-  names(edge_col) <- learned_names
-  
-  graph <- bnlearn::graphviz.plot(
-    net,
-    shape = "circle",
-    render = FALSE,
-    main = main
-  )
-  
-  graph::edgeRenderInfo(graph) <- list(
-    col = edge_col
-  )
-  
-  graph::nodeRenderInfo(graph) <- list(
-    fill = node_col,
-    label = setNames(names(node_col), names(node_col))
-  )
-  
-  Rgraphviz::renderGraph(
-    graph
-  )
-}
-
 benchmarkSimulationDataset <- function(
     n_nodes,
     data_type,
@@ -1135,7 +1026,8 @@ plotBenchmarkStructures <- function(
       next
     }
     
-    colorEdges(
+    causfate::plotNet(
+      show_ref = FALSE,
       net = net,
       ref = result$ref,
       node_col = node_col,

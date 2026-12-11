@@ -75,93 +75,217 @@ ugPlot <- function(ug, weight = FALSE, ..., nodes = NULL) {
   Rgraphviz::plot(gp, edgeAttrs = eAttrs, ...)
 }
 
-#' Plot a network with reference-based edge colours
+#' Plot cell-state networks
 #'
-#' @param net A `bn` network to plot.
-#' @param ref A reference `bn` network.
-#' @param main Character string used as the plot title.
+#' With a reference, the networks share its node positions. Black edges match
+#' a direct reference edge, grey edges follow an indirect path, and red edges
+#' have no path in that direction. Without a reference, Graphviz lays out
+#' each network separately and all edges are dark. Undirected links have no
+#' arrowhead.
+#'
+#' @param net A bnlearn network, a named list of networks by method, or a
+#'   named list of such comparisons by dataset.
+#' @param ref Optional reference network with the same states. For multiple
+#'   datasets, supply a named list of reference networks or edge tables with
+#'   columns from and to.
+#' @param main Title for a single inferred network.
 #' @param node_col Named vector of node colours.
-#' @param fontsize Font size for node labels.
-#' @param node_size Node diameter in inches.
-#' @param sep Spacing between nodes (`ranksep` and `nodesep`).
-#'
-#' @return The rendered graph, invisibly.
+#' @param fontsize Maximum label size in points.
+#' @param node_size Graphviz node diameter in inches.
+#' @param sep Graphviz spacing between nodes in inches.
+#' @param methods Method names in display order.
+#' @param graphs Dataset names in display order. The simulation benchmark
+#'   uses the bundled reference layouts for its named graphs.
+#' @param node_labels Draw state names. Defaults to on for a single dataset.
+#' @param show_ref Include a panel for the reference when supplied.
+#' @return A list of node positions and colours in panel order, invisibly.
+#' @examples
+#' ref <- bnlearn::model2network("[A][B|A][C|B]")
+#' fit <- bnlearn::model2network("[A][B|A][C|A]")
+#' plotNet(fit, ref)
+#' plotNet(fit)
 #' @export
-colorEdges <- function(
-  net,
-  ref,
-  main = "",
-  node_col = NULL,
-  fontsize = 12,
-  node_size = 0.7,
-  sep = 1.2
-) {
-  # 1. Edge Color Logic (using explicit bnlearn namespace)
-  ref_arcs <- bnlearn::arcs(ref) %>% as.data.frame()
-  ref_arcs <- paste0(ref_arcs$from, '~', ref_arcs$to)
-
-  df <- igraph::distances(bnlearn::as.igraph(ref), mode = "out") %>%
-    as.data.frame() %>%
-    tibble::rownames_to_column("from") %>%
-    tidyr::pivot_longer(-from, names_to = "to", values_to = "dist") %>%
-    dplyr::mutate(arc = paste0(from, '~', to)) %>%
-    dplyr::mutate(
-      col = ifelse(
-        arc %in% ref_arcs,
-        'black',
-        ifelse(is.infinite(dist), 'red', '#C9C9C9')
-      )
-    )
-
-  edge_colors <- df$col
-  names(edge_colors) <- df$arc
-
-  # 2. Convert to graphNEL
-  gNEL <- bnlearn::as.graphNEL(net)
-  # CRITICAL FIX: Use graph::nodes for graphNEL objects to avoid bnlearn conflict
-  node_names <- graph::nodes(gNEL)
-
-  # 3. Setup Layout Attributes
-  attrs <- list(
-    graph = list(
-      ranksep = as.character(sep),
-      nodesep = as.character(sep),
-      overlap = "false"
-    )
-  )
-
-  # 4. Define Node Attributes for Layout
-  node_attrs <- list(
-    shape = setNames(rep("circle", length(node_names)), node_names),
-    fixedsize = setNames(rep(TRUE, length(node_names)), node_names),
-    width = setNames(
-      rep(as.character(node_size), length(node_names)),
-      node_names
-    ),
-    height = setNames(
-      rep(as.character(node_size), length(node_names)),
-      node_names
-    )
-  )
-
-  # 5. Perform Layout Calculation
-  graph <- Rgraphviz::layoutGraph(gNEL, attrs = attrs, nodeAttrs = node_attrs)
-
-  # 6. Final Drawing Overrides
-  graph::nodeRenderInfo(graph) <- list(
-    fill = if (!is.null(node_col)) node_col[node_names] else "transparent",
-    fontsize = fontsize,
-    # Standardizing points for rendering
-    width = node_size * 72,
-    height = node_size * 72
-  )
-
-  if (nrow(bnlearn::arcs(net)) > 0) {
-    # Ensure edge colors are applied to the calculated graph
-    graph::edgeRenderInfo(graph) <- list(col = edge_colors)
+plotNet <- function(net, ref = NULL, main = NULL, node_col = NULL,
+                    fontsize = 12, node_size = 0.8, sep = 0.45,
+                    methods = NULL, graphs = NULL, node_labels = NULL,
+                    show_ref = !is.null(ref)) {
+  if (inherits(net, "bn")) net <- stats::setNames(list(net), if (is.null(main)) "Inferred" else main)
+  if (!is.list(net) || !length(net)) stop("Supply at least one network.")
+  grid <- !inherits(net[[1L]], "bn")
+  if (!grid) {
+    net <- list(dataset = net)
+    if (!is.null(ref)) ref <- list(dataset = ref)
   }
+  check_names <- function(x, choices) {
+    if (!is.character(x) || !length(x) || anyNA(x) || any(!nzchar(x)) ||
+        anyDuplicated(x) || !all(x %in% choices)) {
+      stop("Supply distinct dataset and method names present in the inputs.")
+    }
+  }
+  if (is.null(graphs)) graphs <- names(net)
+  check_names(graphs, names(net))
+  if (!is.null(ref)) check_names(graphs, names(ref))
+  if (is.null(methods)) methods <- names(net[[graphs[1L]]])
+  if (is.null(node_labels)) node_labels <- !grid
+  if (is.null(ref) && show_ref) stop("Supply a reference to show its panel.")
+  if (grid && !is.null(ref)) {
+    templates <- utils::read.csv(system.file("extdata", "simulation_node_layouts.csv",
+                                             package = "causfate", mustWork = TRUE))
+  }
+  labels <- c(if (show_ref) "Reference", methods)
+  panels <- lapply(graphs, function(id) {
+    fits <- net[[id]]
+    check_names(methods, names(fits))
+    fits <- fits[methods]
+    if (!all(vapply(fits, inherits, logical(1), "bn"))) stop("Expected bnlearn networks.")
+    states <- bnlearn::nodes(fits[[1L]])
+    edges <- lapply(fits, bnlearn::arcs)
+    direct <- reach <- NULL
+    if (!is.null(ref)) {
+      truth <- ref[[id]]
+      if (!inherits(truth, "bn")) {
+        tab <- as.matrix(truth[, c("from", "to"), drop = FALSE])
+        truth <- bnlearn::empty.graph(states)
+        if (nrow(tab)) bnlearn::arcs(truth) <- tab
+      }
+      states <- bnlearn::nodes(truth)
+      if (!all(vapply(fits, function(fit) setequal(bnlearn::nodes(fit), states), logical(1)))) {
+        stop("The reference and inferred networks must contain the same states.")
+      }
+      dist <- igraph::distances(bnlearn::as.igraph(truth), mode = "out")
+      direct <- dist == 1
+      reach <- is.finite(dist)
+      if (show_ref) edges <- c(list(bnlearn::arcs(truth)), edges)
+      nodes <- if (grid) templates[templates$graph == id, ]
+      if (!setequal(nodes$node, states)) nodes <- network_layout(truth, node_size, sep)
+      coords <- rep(list(nodes), length(edges))
+    } else {
+      coords <- lapply(fits, network_layout, node_size = node_size, sep = sep)
+    }
+    list(edges = edges, coords = coords, direct = direct, reach = reach)
+  })
 
-  # 7. Final Render
-  Rgraphviz::renderGraph(graph)
-  if (main != "") title(main)
+  old <- graphics::par(no.readonly = TRUE)
+  on.exit(graphics::par(old), add = TRUE)
+  n <- length(labels)
+  if (grid) {
+    graphics::par(mfrow = c(n, length(graphs)), mar = c(.2, .3, .4, .3),
+                  oma = c(.2, 4.6, 1.5, .2), xaxs = "i", yaxs = "i", cex = 1)
+  } else {
+    if (n > 1L) graphics::par(mfrow = if (n <= 3L) c(1L, n) else grDevices::n2mfrow(n))
+    graphics::par(mar = c(.3, .4, 2.2, .4), xaxs = "i", yaxs = "i", cex = 1)
+  }
+  positions <- list()
+  for (i in seq_len(n)) for (j in seq_along(graphs)) {
+    item <- panels[[j]]
+    nodes <- item$coords[[i]]
+    if (!is.null(node_col)) nodes$fill <- unname(node_col[nodes$node])
+    nodes$fill[is.na(nodes$fill)] <- "#E5E8EB"
+    positions[[length(positions) + 1L]] <- nodes
+    network_panel(item$edges[[i]], nodes, item$direct, item$reach, node_labels, grid, fontsize)
+    if (grid) {
+      if (i == 1L) graphics::mtext(sub("_", " ", graphs[j]), side = 3, line = .15, cex = .95)
+      if (j == 1L) graphics::mtext(labels[i], side = 2, las = 1, line = .2,
+                                   cex = .82, adj = 1, padj = .5)
+    } else if (n > 1L || !is.null(main)) {
+      graphics::mtext(labels[i], side = 3, line = .4, cex = 1.15, font = 2)
+    }
+  }
+  invisible(positions)
+}
+
+network_layout <- function(net, node_size, sep) {
+  g <- bnlearn::as.graphNEL(net)
+  states <- graph::nodes(g)
+  named <- function(x) stats::setNames(rep(x, length(states)), states)
+  size <- named(as.character(node_size))
+  nodes <- list(shape = named("circle"), fixedsize = named(TRUE), width = size, height = size)
+  attrs <- list(graph = list(ranksep = as.character(sep), nodesep = as.character(sep)))
+  layout <- Rgraphviz::layoutGraph(g, layoutType = "dot", attrs = attrs, nodeAttrs = nodes)
+  xy <- graph::nodeRenderInfo(layout)
+  data.frame(node = states, x = xy$nodeX[states], y = -xy$nodeY[states],
+             radius = xy$rWidth[states], fill = "#E5E8EB", row.names = NULL)
+}
+
+network_panel <- function(edges, nodes, direct, reach, node_labels, grid, fontsize) {
+    pos <- stats::setNames(complex(real = nodes$x, imaginary = nodes$y), nodes$node)
+    radius <- stats::setNames(nodes$radius, nodes$node)
+    graphics::plot.new()
+    pad <- max(radius) + 7
+    graphics::plot.window(range(nodes$x) + c(-pad, pad),
+                          rev(range(nodes$y) + c(-pad, pad)), asp = 1)
+    from <- edges[, "from"]
+    to <- edges[, "to"]
+    reciprocal <- paste(to, from) %in% paste(from, to)
+    keep <- which(!reciprocal | from < to)
+    keep <- keep[order(reciprocal[keep], Mod(pos[from[keep]] - pos[to[keep]]),
+                       from[keep], to[keep])]
+    paths <- list()
+    t <- seq(0, 1, length.out = 41)
+    for (j in keep) {
+        a <- from[j]
+        b <- to[j]
+        cat <- if (is.null(direct) || direct[a, b] || (reciprocal[j] && direct[b, a])) 1L else
+               if (reach[a, b] || (reciprocal[j] && reach[b, a])) 2L else 3L
+        color <- c("#1D1D1D", "#BFBFBF", "#F01818")[cat]
+        route <- network_route(a, b, pos, radius, paths, t)
+        paths[[length(paths) + 1L]] <- route$points
+        end <- route$end
+        if (!reciprocal[j]) {
+            v <- (end - route$mid) / Mod(end - route$mid)
+            size <- min(11.8, .36 * Mod(end - route$start))
+            base <- end - size * v
+            shaft <- end - .69 * size * v
+            head <- c(end, base + .404i * size * v, shaft, base - .404i * size * v)
+            graphics::polygon(Re(head), Im(head), col = color, border = NA)
+            end <- shaft
+        }
+        line <- (1 - t)^2 * route$start + 2 * t * (1 - t) * route$mid + t^2 * end
+        graphics::lines(Re(line), Im(line), col = color, lwd = 1.3)
+    }
+    graphics::symbols(nodes$x, nodes$y, circles = radius, inches = FALSE,
+                      add = TRUE, bg = nodes$fill, fg = "#252525", lwd = .8)
+    if (node_labels) {
+        cex <- if (grid) .7 else min(fontsize / graphics::par("ps"),
+                                      1.8 * radius / graphics::strwidth(nodes$node))
+        rgb <- grDevices::col2rgb(nodes$fill)
+        ink <- ifelse(c(.299, .587, .114) %*% rgb < 116, "white", "#151515")
+        graphics::text(nodes$x, nodes$y, nodes$node, cex = cex, col = as.vector(ink))
+    }
+}
+
+# Route shortest edges first. Bend a quadratic curve only if it would pass
+# through another node or run alongside a previously drawn edge.
+network_route <- function(a, b, pos, radius, paths, t) {
+    start <- pos[[a]]
+    end <- pos[[b]]
+    normal <- 1i * (end - start) / Mod(end - start)
+    others <- setdiff(names(pos), c(a, b))
+    best_cost <- Inf
+    interior <- seq(5L, 37L, 2L)
+    for (bend in c(0, as.vector(rbind(seq(8, 160, 8), -seq(8, 160, 8))))) {
+        if (.05 * abs(bend) >= best_cost) break
+        mid <- (start + end) / 2 + bend * normal
+        p <- start + (mid - start) / Mod(mid - start) * (radius[[a]] + .9)
+        q <- end - (end - mid) / Mod(end - mid) * (radius[[b]] + 1.4)
+        curve <- (1 - t)^2 * p + 2 * t * (1 - t) * mid + t^2 * q
+        clearance <- sum(vapply(others, function(node) {
+            max(0, radius[[node]] + 4 - min(Mod(curve - pos[[node]])))^2
+        }, numeric(1)))
+        cost <- 1000 * clearance + .05 * abs(bend)
+        if (cost >= best_cost) next
+        for (old in paths) {
+            near <- Mod(outer(curve[interior], old[3:39], "-"))
+            k <- 2L + max.col(-near, ties.method = "first")
+            delta <- curve[interior + 1L] - curve[interior - 1L]
+            direction <- old[k + 1L] - old[k - 1L]
+            parallel <- abs(Re(Conj(delta) * direction)) / pmax(1e-9, Mod(delta * direction))
+            cost <- cost + 8 * sum(pmax(0, 3.8 - Mod(curve[interior] - old[k]))[parallel > .91]^2)
+        }
+        if (cost < best_cost) {
+            best <- list(start = p, mid = mid, end = q, points = curve)
+            best_cost <- cost
+        }
+    }
+    best
 }

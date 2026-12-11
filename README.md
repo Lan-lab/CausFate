@@ -44,6 +44,7 @@ x <- HMMA[seq_len(100), c("HSC", "MPPa", "MPPb", "sCMP", "GMP")]
 
 dag <- learnDAG(x, mode = "bulk", root = "HSC")
 bnlearn::arcs(dag)
+plotNet(dag)
 
 ko <- PerturbResult(dag = dag, data = x, mode = "bulk")
 score <- sort(rowSums(abs(ko$effects)), decreasing = TRUE)
@@ -63,6 +64,8 @@ library(causfate)
 data(HMR)
 dag <- learnDAG(HMR, root = "LTHSC", ugMethod = "slopcor")  # optionally use ugMethod = "cmi2ni"
 ```
+
+Use `plotNet(dag, ref = ref_net)` to compare an inferred network with a reference. For multiple methods, pass a named list of networks to `plotNet()` to share the reference layout. Without a reference, each network is laid out independently.
 
 See `?learnDAG`, `?BNLearning`, `?local_pruning` and `?trimDAG` for feature selection, alternative skeleton settings and refinement.
 

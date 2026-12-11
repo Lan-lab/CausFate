@@ -17,7 +17,7 @@ Run the setup commands from the root of a [CausFate checkout](https://github.com
 
 ### R and Jupyter
 
-The notebook uses R 4.4.3 and Jupyter under Python 3.10. Install CausFate and register the R kernel in a Jupyter environment.
+The notebook uses R 4.4.3 and Jupyter under Python 3.10.12. Install CausFate and register the R kernel in a Jupyter environment.
 
 ```sh
 python3.10 -m venv .causfate-jupyter
@@ -45,7 +45,7 @@ Rscript -e 'causalDisco::install_tetrad()'
 Rscript -e 'print(causalDisco::verify_tetrad())'
 ```
 
-NOTEARS, GOLEM and DAG-GNN use a separate Python 3.9 environment. The benchmark uses PyTorch 1.13.1 on CPU with seed 42. DAG-GNN results can vary with the numerical environment.
+NOTEARS, GOLEM and DAG-GNN use a separate Python 3.9.25 environment. The benchmark uses PyTorch 1.13.1 on CPU with seed 42. DAG-GNN results can vary with the numerical environment.
 
 ```sh
 python3.9 -m venv .causfate-comparators
@@ -75,7 +75,7 @@ Both modes fit all nine methods under both root settings. The full run uses 84 d
 
 ## Network panels
 
-Set `shown_methods` and `show_nets` in the first code cell. For example, `show_nets <- c("Tree_4", "Dense_8")` selects two networks. After fitting, rerun that cell and Sections 2.2 and 3.2 to change which networks appear. The default panels show a reference row and all nine methods for sparse, tree and dense networks with 3 and 9 states. The count panels use the first realization. The metric plots and paired tests cover all fitted methods. The tables and plots show Recall, Precision, Relaxed precision, Jaccard index and Hamming distance in that order.
+Set `shown_methods` and `show_nets` in the first code cell to choose the methods and graphs displayed by `plotNet()`. For example, `show_nets <- c("Tree_4", "Dense_8")` selects two networks. After fitting, rerun that cell and Sections 2.2 and 3.2 to change which networks appear. The default panels show a reference row and all nine methods for sparse, tree and dense networks with 3 and 9 states. The count panels use the first realization. The metric plots and paired tests cover all fitted methods. The tables and plots show Recall, Precision, Relaxed precision, Jaccard index and Hamming distance in that order.
 
 ## Data and plots
 
@@ -85,6 +85,12 @@ The notebook checks matrix and label fingerprints for [Gaussian](gaussian_finger
 
 Each dot over a bar represents one reference graph. In the lollipop plot, each line connects a method’s root-informed and root-free means. Count realizations are averaged within graph before calculating the overall mean and standard deviation. Paired two-sided Wilcoxon signed-rank tests compare CausFate with each comparator across the same reference graphs.
 
-## Recorded environments
+## Recorded versions
 
-The [notebook R lockfile](../environment/notebook-renv.lock) and [core R lockfile](../environment/renv.lock) record the package versions for the R workflows. The [Jupyter dependencies](../environment/notebook-python-3.10.txt) and [comparator dependencies](../environment/comparator-python-3.9.txt) are pinned separately. The optional [CellOracle environment](../environment/celloracle-python-3.10.txt) is used for GRN perturbation analyses.
+All three notebooks used CausFate 1.1.0 with R 4.4.3 and the same [R package versions](../environment/renv.lock). The Python environments were separate.
+
+| Task | Python | NumPy | Dependencies |
+| --- | --- | --- | --- |
+| Jupyter | 3.10.12 | 2.2.6 | [Notebook requirements](../environment/notebook-python-3.10.txt) |
+| NOTEARS, GOLEM and DAG-GNN | 3.9.25 | 1.23.5 | [Comparator requirements](../environment/comparator-python-3.9.txt) |
+| Optional GRN perturbation with CellOracle 0.18.0 | 3.10.12 | 1.26.4 | [CellOracle requirements](../environment/celloracle-python-3.10.txt) |
