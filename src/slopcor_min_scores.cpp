@@ -3,7 +3,7 @@
 #include <cmath>
 using namespace Rcpp;
 // [[Rcpp::export(rng = false)]]
-NumericMatrix h1_min_scores(NumericMatrix r, double zero) {
+NumericMatrix slopcor_min_scores(NumericMatrix r, double zero) {
   const int n = r.ncol();
   NumericMatrix out(n,n);
   for (int i=0; i<n; ++i)

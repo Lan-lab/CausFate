@@ -22,7 +22,7 @@ The notebook uses R 4.4.3 and Jupyter under Python 3.10. Install CausFate and re
 ```sh
 python3.10 -m venv .causfate-jupyter
 . .causfate-jupyter/bin/activate
-python -m pip install -r reproduction/environment/notebook-python-3.10.txt
+python -m pip install -r environment/notebook-python-3.10.txt
 Rscript -e 'install.packages(c("remotes", "BiocManager", "IRkernel", "data.table", "digest", "ggplot2", "patchwork"), repos="https://cloud.r-project.org")'
 Rscript -e 'BiocManager::install(c("graph", "Rgraphviz"), ask=FALSE, update=FALSE)'
 Rscript -e 'remotes::install_version("bnlearn", version="4.9.4", repos="https://cloud.r-project.org", upgrade="never")'
@@ -50,11 +50,11 @@ NOTEARS, GOLEM and DAG-GNN use a separate Python 3.9 environment. The benchmark 
 ```sh
 python3.9 -m venv .causfate-comparators
 export CAUSFATE_GRADIENT_PYTHON="$PWD/.causfate-comparators/bin/python"
-"$CAUSFATE_GRADIENT_PYTHON" -m pip install --extra-index-url https://download.pytorch.org/whl/cpu -r reproduction/environment/comparator-python-3.9.txt
+"$CAUSFATE_GRADIENT_PYTHON" -m pip install --extra-index-url https://download.pytorch.org/whl/cpu -r environment/comparator-python-3.9.txt
 "$CAUSFATE_GRADIENT_PYTHON" -m pip check
 ```
 
-The Python adapters support root constraints during fitting. [NOTEARS](https://github.com/xunzheng/notears) · [gCastle](https://pypi.org/project/gcastle/1.0.4/) · [Adapter license](../../benchmark/LICENSE-APACHE-2.0.txt)
+The Python adapters support root constraints during fitting. [NOTEARS](https://github.com/xunzheng/notears) · [gCastle](https://pypi.org/project/gcastle/1.0.4/)
 
 ## Run the notebook
 
@@ -62,7 +62,7 @@ Open [simulation_benchmark.ipynb](simulation_benchmark.ipynb) with the R kernel 
 
 ```sh
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
-cd reproduction/simulations
+cd benchmark
 jupyter execute --timeout=-1 --inplace simulation_benchmark.ipynb
 ```
 

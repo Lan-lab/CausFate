@@ -2,7 +2,6 @@
 script_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
 benchmark_dir <- dirname(normalizePath(sub("^--file=", "", script_arg[1L])))
 source(file.path(benchmark_dir, "benchmark_functions.R"))
-simulation_dir <- file.path(dirname(benchmark_dir), "reproduction", "simulations")
 
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) > 1L) stop("Supply one graph ID (e.g. Tree_3) or all.")
@@ -29,7 +28,7 @@ node_col <- setNames(c("#999898", "#C69C6D", "#FCEE21", "#29ABE2", "#D88176",
 
 for (i in seq_len(nrow(cases))) {
   id <- cases$id[i]
-  sim <- generateSimulationData(cases$n_nodes[i], tolower(cases$family[i]), seed, simulation_dir)
+  sim <- generateSimulationData(cases$n_nodes[i], tolower(cases$family[i]), seed, benchmark_dir)
   fit <- fitSimulationGraph(sim, file.path(output_dir, "candidates"), id, root, seed,
                             overwrite = FALSE, ugMethod = ugMethod)
   result <- list(ref = sim$ref_net, CausFate = fit$dag)

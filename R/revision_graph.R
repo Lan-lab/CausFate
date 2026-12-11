@@ -111,7 +111,7 @@ slopcor_density_path <- function(mem) {
   r <- (r + t(r))/2
   condition <- rcond(r)
   if (!is.finite(condition) || condition <= 1e-12) stop("Ill-conditioned SLOPcor state correlation.")
-  scores <- h1_min_scores(r, 1e-12)
+  scores <- slopcor_min_scores(r, 1e-12)
   pairs <- which(upper.tri(scores), arr.ind = TRUE)
   strength <- scores[pairs]
   ordered <- order(-strength, pairs[,1L], pairs[,2L], method = "radix")

@@ -1,7 +1,7 @@
 # Generate the same Gaussian expression matrix and state labels as the
 # simulation notebook. The additional disconnected controls have no edges.
 generateSimulationData <- function(n_nodes, data_type, seed = 42L,
-                                   simulation_dir = file.path("reproduction", "simulations")) {
+                                   simulation_dir = if (file.exists("benchmark/reference_edges.csv")) "benchmark" else ".") {
   families <- c(discrete = "Disconnected", disconnected = "Disconnected",
                 sparse = "Sparse", tree = "Tree", dense = "Dense")
   stopifnot(length(n_nodes) == 1L, n_nodes %in% 3:9,
@@ -1041,7 +1041,7 @@ benchmarkSimulationDataset <- function(
     overwrite = FALSE,
     gradient_config = defaultGradientConfig(),
     ugMethod = c("slopcor", "cmi2ni"),
-    simulation_dir = file.path("reproduction", "simulations")
+    simulation_dir = if (file.exists("benchmark/reference_edges.csv")) "benchmark" else "."
 ) {
   ugMethod <- match.arg(ugMethod)
   dataset <- paste(n_nodes, data_type, sep = "_")

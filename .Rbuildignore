@@ -1,1 +1,1 @@
-^(?!DESCRIPTION$|NAMESPACE$|LICENSE$|R$|data$|inst$|man$|src$|tests$)[^/]+$
+^(?!DESCRIPTION$|NAMESPACE$|LICENSE$|R$|data$|inst$|man$|src$)[^/]+$

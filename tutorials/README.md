@@ -5,7 +5,7 @@ Both notebooks use datasets bundled with the R package. Each runs from data load
 - [Single-cell RNA](single-cell.ipynb) learns a six-state network from normalized HMR expression and estimates knockout effects across cell samples.
 - [Bulk expression](bulk.ipynb) uses the 2,000 highest-variance HMMA features for candidate voting, cycle removal, coefficient-based trimming and knockout.
 
-Follow the [R and Jupyter setup](../reproduction/simulations/README.md#r-and-jupyter). Open either notebook with the R kernel or run it from the repository root.
+Follow the [R and Jupyter setup](../benchmark/README.md#r-and-jupyter). Open either notebook with the R kernel or run it from the repository root.
 
 ```sh
 jupyter execute --timeout=7200 --output=single-cell.executed tutorials/single-cell.ipynb

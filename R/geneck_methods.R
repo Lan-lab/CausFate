@@ -13,6 +13,8 @@
 #' @param lambda Positive conditional-mutual-information threshold.
 #'
 #' @return A data frame containing inferred edges and their strengths.
+#' @references Adapted from [geneck](https://github.com/Minzhe/geneck) by
+#'   Minzhe Zhang, licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 #' @keywords internal
 network.cmi2ni <- function(expr.data, lambda) {
   if (lambda <= 0) {

@@ -469,15 +469,15 @@ GRNPerturbResult <- function(
     oracle$fit_GRN_for_simulation(
       GRN_unit = "cluster", alpha = alpha, use_cluster_specific_TFdict = TRUE
     )
-    kernel <- reticulate::import_from_path(
-      "causfate_grn", system.file("python", package = "causfate", mustWork = TRUE),
-      convert = FALSE
-    )
+    sparse <- reticulate::import("scipy.sparse", convert = FALSE)
     means <- lapply(ctypes, function(state) {
-      expr <- Matrix::t(data[oracle_genes, cells[oracle_states == state], drop = FALSE])
-      reticulate::py_to_r(kernel$state_means(
-        oracle, state, as.list(oracle_genes), expr, as.list(genes), as.integer(n_propagation)
-      ))
+      fitted <- oracle$coef_matrix_per_cluster[[state]]
+      # Transfer only nonzero coefficients from CellOracle to R.
+      weights <- reticulate::py_to_r(sparse$csc_matrix(fitted$to_numpy()))
+      dimnames(weights) <- list(reticulate::py_to_r(fitted$index$tolist()),
+                                reticulate::py_to_r(fitted$columns$tolist()))
+      expr <- t(data[oracle_genes, cells[oracle_states == state], drop = FALSE])
+      state_means(weights, expr, genes, n_propagation)
     })
     perturbed <- lapply(seq_along(genes), function(i) {
       mem <- mem.ref

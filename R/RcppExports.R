@@ -8,7 +8,7 @@ dataFrameShuffle <- function(df) {
     .Call('_causfate_dataFrameShuffle', PACKAGE = 'causfate', df)
 }
 
-h1_min_scores <- function(r, zero) {
-    .Call('_causfate_h1_min_scores', PACKAGE = 'causfate', r, zero)
+slopcor_min_scores <- function(r, zero) {
+    .Call('_causfate_slopcor_min_scores', PACKAGE = 'causfate', r, zero)
 }
 

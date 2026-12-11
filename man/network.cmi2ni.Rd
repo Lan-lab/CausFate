@@ -18,4 +18,8 @@ A data frame containing inferred edges and their strengths.
 \description{
 Infer a network using CMI2NI
 }
+\references{
+Adapted from \href{https://github.com/Minzhe/geneck}{geneck} by
+Minzhe Zhang, licensed under \href{https://creativecommons.org/licenses/by/3.0/}{CC BY 3.0}.
+}
 \keyword{internal}

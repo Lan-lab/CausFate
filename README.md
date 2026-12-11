@@ -6,7 +6,7 @@ CausFate is an R package for reconstructing directed cell-state transition netwo
 
 | To reproduce | Start here |
 |---|---|
-| Generate simulated data, learn networks, plot reconstruction metrics and run paired tests | [Simulation benchmark notebook](reproduction/simulations/simulation_benchmark.ipynb) · [Setup and data sources](reproduction/simulations/README.md) |
+| Generate simulated data, learn networks, plot reconstruction metrics and run paired tests | [Simulation benchmark notebook](benchmark/simulation_benchmark.ipynb) · [Setup and data sources](benchmark/README.md) |
 | Learn a network and rank genes in single-cell or bulk data | [HMR single-cell tutorial](tutorials/single-cell.ipynb) · [HMMA bulk tutorial](tutorials/bulk.ipynb) |
 
 The simulation notebook compares nine methods with and without a designated root. It generates one Gaussian dataset and three count datasets for each of 21 reference DAGs. A small example runs the same nine methods on a three-state tree.
@@ -29,7 +29,7 @@ python3.10 -m venv .causfate-grn
 . .causfate-grn/bin/activate
 python -m pip install setuptools==70.3.0 wheel==0.48.0 Cython==0.29.37 numpy==1.26.4 pysam==0.24.1
 python -m pip install --no-build-isolation --no-deps velocyto==0.17.17
-python -m pip install -r reproduction/environment/celloracle-python-3.10.txt
+python -m pip install -r environment/celloracle-python-3.10.txt
 export RETICULATE_PYTHON="$VIRTUAL_ENV/bin/python"
 ```
 

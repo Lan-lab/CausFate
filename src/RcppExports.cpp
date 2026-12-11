@@ -21,21 +21,21 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
-// h1_min_scores
-NumericMatrix h1_min_scores(NumericMatrix r, double zero);
-RcppExport SEXP _causfate_h1_min_scores(SEXP rSEXP, SEXP zeroSEXP) {
+// slopcor_min_scores
+NumericMatrix slopcor_min_scores(NumericMatrix r, double zero);
+RcppExport SEXP _causfate_slopcor_min_scores(SEXP rSEXP, SEXP zeroSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::traits::input_parameter< NumericMatrix >::type r(rSEXP);
     Rcpp::traits::input_parameter< double >::type zero(zeroSEXP);
-    rcpp_result_gen = Rcpp::wrap(h1_min_scores(r, zero));
+    rcpp_result_gen = Rcpp::wrap(slopcor_min_scores(r, zero));
     return rcpp_result_gen;
 END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
     {"_causfate_dataFrameShuffle", (DL_FUNC) &_causfate_dataFrameShuffle, 1},
-    {"_causfate_h1_min_scores", (DL_FUNC) &_causfate_h1_min_scores, 2},
+    {"_causfate_slopcor_min_scores", (DL_FUNC) &_causfate_slopcor_min_scores, 2},
     {NULL, NULL, 0}
 };
 
