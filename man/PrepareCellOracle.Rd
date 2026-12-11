@@ -34,12 +34,14 @@ PrepareCellOracle(
 
 \item{counts_layer}{Raw-count layer.}
 
-\item{embedding}{Stored Seurat reduction. By default use UMAP when available, otherwise calculate two expression PCs.}
+\item{embedding}{Stored Seurat reduction to use. By default use UMAP when
+available, otherwise calculate two expression PCs for the Oracle object.}
 
-\item{features}{Optional training genes. By default, intersect the default expression layer with the prior's \code{gene_short_name} targets, in expression row order. Training uses the corresponding rows of \code{counts_layer}.}
+\item{features}{Optional training genes. By default, intersect the default
+expression layer with the prior's \code{gene_short_name} targets, in expression
+row order. Training uses the corresponding rows of \code{counts_layer}.}
 
 \item{n_pca_dims}{Number of principal components used by CellOracle to select neighbouring cells.}
-
 
 \item{alpha}{Ridge coefficient used for GRN inference.}
 
@@ -49,7 +51,8 @@ PrepareCellOracle(
 
 \item{verbal}{Logical; whether to print progress messages.}
 
-\item{threshold_number}{Maximum number of edges per state when filtering newly learned Links. \code{NULL} uses the CellOracle default.}
+\item{threshold_number}{Maximum number of edges per state when filtering
+newly learned Links. \code{NULL} uses the CellOracle default.}
 }
 \value{
 A list containing the Oracle and Links objects and their file paths.

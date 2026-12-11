@@ -4,12 +4,18 @@
 \alias{UG_methods}
 \title{Learn an undirected graph}
 \usage{
-UG_methods(mem, param = 0.2, plot = FALSE, weight = FALSE, ugMethod = "slopcor")
+UG_methods(
+  mem,
+  param = 0.2,
+  plot = FALSE,
+  weight = FALSE,
+  ugMethod = "slopcor"
+)
 }
 \arguments{
 \item{mem}{A data matrix with genes in rows and cell types in columns.}
 
-\item{param}{SLOPcor edge density in [0, 1] or a positive CMI2NI threshold.}
+\item{param}{SLOPcor edge density from 0 to 1 (inclusive) or a positive CMI2NI threshold.}
 
 \item{plot}{Logical; whether to plot the learned graph.}
 

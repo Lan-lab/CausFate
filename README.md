@@ -23,7 +23,7 @@ remotes::install_github("Lan-lab/CausFate")
 
 ### Optional GRN-based perturbation
 
-GRN-based perturbation uses [CellOracle](https://morris-lab.github.io/CellOracle.documentation/installation/index.html) 0.18.0 through the R package `reticulate`. CellOracle, Jupyter and the simulation benchmark share one [Python 3.10.12 environment](environment/requirements.txt). Set it up once from the repository root on Linux x86-64. If you already set up the [notebooks](benchmark/README.md#r-and-jupyter), reuse their `.venv`.
+GRN-based perturbation uses [CellOracle](https://morris-lab.github.io/CellOracle.documentation/installation/index.html) 0.18.0 through the R package `reticulate`. CellOracle, Jupyter and the simulation benchmark share one [Python 3.10.12 environment](environment/requirements.txt). Set it up once from the repository root on Linux x86-64. If you already created `.venv` for the notebooks, reuse it and skip the following block.
 
 ```sh
 python3.10 -m venv .venv
@@ -66,7 +66,7 @@ score <- sort(rowSums(abs(ko$effects)), decreasing = TRUE)
 head(score)
 ```
 
-`ko$effects` has one row per feature and one column per directed transition. The default metric, `diff_mean`, is the mean reference edge coefficient minus the mean perturbed coefficient. Summing the absolute effects gives a global score. The [single-cell tutorial](tutorials/single-cell.ipynb) uses the bundled HMR dataset and demonstrates how to supply cell-state labels.
+`ko$effects` has one row per feature and one column per directed transition. The default metric, `diff_mean`, is the mean reference edge coefficient minus the mean perturbed coefficient. Summing the absolute effects gives a global score. The HMR tutorial shows how to supply cell-state labels for single-cell data.
 
 ## Network learning
 

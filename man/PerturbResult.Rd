@@ -49,7 +49,9 @@ PerturbResult(
 \arguments{
 \item{dag}{Cell-state DAG supplied as a \code{bnlearn} network structure.}
 
-\item{data}{A data frame or Seurat object containing expression data.}
+\item{data}{A feature-by-cell matrix or data frame, or a Seurat object.
+In bulk mode, supply a feature-by-state matrix or data frame.
+GRN perturbation requires a Seurat object.}
 
 \item{meta}{Cell-state labels for single-feature, single-cell mode. A named
 vector is matched to expression columns by cell ID. An unnamed vector
@@ -70,7 +72,7 @@ produce one perturbation result per cell sample.}
 
 \item{perturb}{A non-negative numeric scalar by which expression of
 the perturbed feature is multiplied, \code{"deletion"} to remove each feature
-in turn, or \code{"permutation"} to randomly permute each feature across cells.
+in turn, or \code{"permutation"} to shuffle each feature across cells in single-cell mode.
 A value of \code{0} performs zeroing, values between \code{0} and \code{1} perform
 knockdown, and values greater than \code{1} perform knockup. The names
 \code{"KO"}, \code{"knockup"}, and \code{"knockdown"} select ratios 0, 2, and 0.5.

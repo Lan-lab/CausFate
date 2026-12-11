@@ -41,6 +41,8 @@ grn_model_supplied <- function(prior, oracle, links) {
 
 #' Set CellOracle training parameters for a GRN perturbation
 #'
+#' Group the promoter prior and CellOracle settings used to train a GRN.
+#'
 #' @param prior A CellOracle promoter prior data frame or parquet path.
 #' @inheritParams PrepareCellOracle
 #' @return A specification for the `grn` argument of `PerturbResult()`.
@@ -1222,7 +1224,9 @@ complete_ko_coefficients <- function(grn, object, dag, assay, layer, group.by, g
 #'
 #' @param dag Cell-state DAG supplied as a `bnlearn` network structure.
 #' @param net_struc Previous name of `dag`.
-#' @param data A data frame or Seurat object containing expression data.
+#' @param data A feature-by-cell matrix or data frame, or a Seurat object.
+#'   In bulk mode, supply a feature-by-state matrix or data frame.
+#'   GRN perturbation requires a Seurat object.
 #' @param meta Cell-state labels for single-feature, single-cell mode. A named
 #'   vector is matched to expression columns by cell ID. An unnamed vector
 #'   follows expression column order. With a Seurat object, omitted labels
@@ -1238,7 +1242,7 @@ complete_ko_coefficients <- function(grn, object, dag, assay, layer, group.by, g
 #'   produce one perturbation result per cell sample.
 #' @param perturb A non-negative numeric scalar by which expression of
 #'   the perturbed feature is multiplied, `"deletion"` to remove each feature
-#'   in turn, or `"permutation"` to randomly permute each feature across cells.
+#'   in turn, or `"permutation"` to shuffle each feature across cells in single-cell mode.
 #'   A value of `0` performs zeroing, values between `0` and `1` perform
 #'   knockdown, and values greater than `1` perform knockup. The names
 #'   `"KO"`, `"knockup"`, and `"knockdown"` select ratios 0, 2, and 0.5.

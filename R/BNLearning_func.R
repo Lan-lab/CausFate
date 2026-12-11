@@ -3,7 +3,7 @@
 #' Use an undirected-graph algorithm to identify connections between nodes.
 #'
 #' @param mem A data matrix with genes in rows and cell types in columns.
-#' @param param SLOPcor edge density in [0, 1] or a positive CMI2NI threshold.
+#' @param param SLOPcor edge density from 0 to 1 (inclusive) or a positive CMI2NI threshold.
 #' @param plot Logical; whether to plot the learned graph.
 #' @param weight Logical; whether to display edge weights in the plot.
 #' @param ugMethod Skeleton method: `"slopcor"` (default) or `"cmi2ni"`.
@@ -377,20 +377,21 @@ hasCyc <- function(dS) {
   return(!all(coords$from > coords$to))
 }
 
-#' Generate bootstrap indices
+#' Sample cell indices within each state
 #'
-#' Create sampling indices for `run_diffCoeff()`.
+#' Return the indices of cells sampled without replacement within each state.
+#' For each state, multiply its cell count by `resampling_fraction` and
+#' round down to determine the sample size.
 #'
 #' @param meta A character or factor vector of cell-type labels.
-#' @param bootstrap_times Number of bootstrap samples.
-#' @param resampling_fraction Fraction of cells included in each resampled
-#'   dataset.
+#' @param n_sample Number of independent draws.
+#' @param resampling_fraction Fraction of cells to sample from each state.
 #'
 #' @return A list of sampling-index vectors.
 #' @export
 #'
-bootstrap_index <- function(meta, bootstrap_times, resampling_fraction) {
-  draw_state_samples(meta, bootstrap_times, resampling_fraction, min_cells = 0L)
+subsampling <- function(meta, n_sample, resampling_fraction) {
+  draw_state_samples(meta, n_sample, resampling_fraction, min_cells = 0L)
 }
 
 draw_state_samples <- function(meta, n_sample, fraction, min_cells) {
@@ -659,21 +660,6 @@ norm_mat <- function(N) {
   }
   return(M)
 }
-
-#' Generate edge set
-#'
-#' @param fromSet Character vector of starting nodes.
-#' @param toSet Character vector of ending nodes.
-#' @param sep Character string used to separate node names.
-#'
-#' @return A character vector of edge names.
-#' @export
-setEdges <- function(fromSet, toSet, sep = "~") {
-  edges <- paste(rep(fromSet, each = length(toSet)), toSet, sep = sep)
-  selfs <- paste(fromSet, fromSet, sep = sep)
-  return(setdiff(edges, selfs))
-}
-
 
 #' Summarize a gene-expression matrix
 #'

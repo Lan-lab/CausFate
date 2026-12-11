@@ -56,7 +56,7 @@ Rscript -e 'print(causalDisco::verify_tetrad())'
 
 ## Run the notebook
 
-From the repository root, activate the same environment and point the Python comparators to it. Run [simulation_benchmark.ipynb](simulation_benchmark.ipynb) with the R kernel in Jupyter or execute it from the command line.
+From the repository root, activate the same environment and point the Python comparators to it. Run the following commands to execute the notebook from the command line.
 
 ```sh
 . .venv/bin/activate
@@ -66,7 +66,9 @@ cd benchmark
 jupyter execute --timeout=-1 --inplace simulation_benchmark.ipynb
 ```
 
-The notebook fits all nine methods with and without a designated root. The [NOTEARS](https://github.com/xunzheng/notears), GOLEM and DAG-GNN adapters support root constraints during fitting. GOLEM and DAG-GNN use [gCastle](https://pypi.org/project/gcastle/1.0.4/) and CPU PyTorch with seed 42.
+For an interactive session, run `jupyter lab` in the same shell from `benchmark/` instead of the last command. Open `simulation_benchmark.ipynb` and select **R (CausFate)**.
+
+The [NOTEARS](https://github.com/xunzheng/notears), GOLEM and DAG-GNN adapters support root constraints during fitting. GOLEM and DAG-GNN use [gCastle](https://pypi.org/project/gcastle/1.0.4/) and CPU PyTorch with seed 42.
 
 The first code cell sets `ncores <- 1` to fit one dataset at a time. Increase `ncores` to fit datasets in parallel. Each R process starts its own JVM.
 
@@ -76,7 +78,7 @@ Set `shown_methods` and `show_nets` in the first code cell to choose the methods
 
 ## Data and plots
 
-Section 1.1 of the [notebook](simulation_benchmark.ipynb) defines all 21 reference DAGs using bnlearn model strings, including isolated nodes. For example, `[A][B|A][C][D]` represents A → B with C and D isolated. In `[D|A:B]`, A → D ← B.
+Section 1.1 of the notebook defines all 21 reference DAGs using bnlearn model strings, including isolated nodes. For example, `[A][B|A][C][D]` represents A → B with C and D isolated. In `[D|A:B]`, A → D ← B.
 
 Both simulations use these 21 networks. Each dataset contains 500 features, 50 endpoint cells per state and 100 transition cells per edge. The [Gaussian generator](scripts/gaussian.R) provides continuous expression profiles and transition positions. The count model reuses those positions and calibrates expression and sequencing depth using the 5,035 cells from mouse M1 in the regional intestinal atlas. The notebook caches the source file in `cache/`. Use `CAUSFATE_SIM_CACHE` for a different cache directory or `CAUSFATE_HABER_GZ` for an existing compressed copy. [Haber et al., Nature (2017)](https://doi.org/10.1038/nature24489) · [GEO regional UMI counts](https://ftp.ncbi.nlm.nih.gov/geo/series/GSE92nnn/GSE92332/suppl/GSE92332_Regional_UMIcounts.txt.gz)
 
