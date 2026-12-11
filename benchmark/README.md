@@ -33,7 +33,7 @@ Activate the environment, install CausFate and register the R kernel.
 
 ```sh
 . .venv/bin/activate
-Rscript -e 'install.packages(c("remotes", "BiocManager", "IRkernel", "data.table", "digest", "ggplot2", "patchwork"), repos="https://cloud.r-project.org")'
+Rscript -e 'install.packages(c("remotes", "BiocManager", "IRkernel", "data.table", "ggplot2", "patchwork"), repos="https://cloud.r-project.org")'
 Rscript -e 'BiocManager::install(c("graph", "Rgraphviz"), ask=FALSE, update=FALSE)'
 Rscript -e 'remotes::install_version("bnlearn", version="4.9.4", repos="https://cloud.r-project.org", upgrade="never")'
 Rscript -e 'remotes::install_github("Lan-lab/CausFate", upgrade="never")'
@@ -85,7 +85,5 @@ Set `shown_methods` and `show_nets` in the first code cell to choose the methods
 The [reference table](reference_networks.csv) lists one bnlearn model string per DAG, including isolated nodes. For example, `[A][B|A][C][D]` represents A → B with C and D isolated. In `[D|A:B]`, A and B are both parents of D.
 
 Both simulations use these 21 networks. Each dataset contains 500 features, 50 endpoint cells per state and 100 transition cells per edge. The [Gaussian generator](scripts/gaussian.R) provides continuous expression profiles and transition positions. The count model reuses those positions and calibrates expression and sequencing depth using the 5,035 cells from mouse M1 in the regional intestinal atlas. The notebook caches the source file in `cache/`. Use `CAUSFATE_SIM_CACHE` for a different cache directory or `CAUSFATE_HABER_GZ` for an existing compressed copy. [Haber et al., Nature (2017)](https://doi.org/10.1038/nature24489) · [GEO regional UMI counts](https://ftp.ncbi.nlm.nih.gov/geo/series/GSE92nnn/GSE92332/suppl/GSE92332_Regional_UMIcounts.txt.gz)
-
-The [Gaussian](gaussian_fingerprints.csv) and [count](count_fingerprints.csv) files contain SHA-256 checksums for verifying the generated matrices and cell labels. Gaussian expression is checked at six decimal places and bitwise agreement is also reported. Count matrices and state labels must match exactly.
 
 Each dot over a bar represents one reference graph. In the lollipop plot, each line connects a method’s root-informed and root-free means. Count realizations are averaged within graph before calculating the overall mean and standard deviation. Paired two-sided Wilcoxon signed-rank tests compare CausFate with each comparator across the same reference graphs.
