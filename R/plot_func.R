@@ -94,10 +94,11 @@ ugPlot <- function(ug, weight = FALSE, ..., nodes = NULL) {
 #' @param node_size Graphviz node diameter in inches.
 #' @param sep Graphviz spacing between nodes in inches.
 #' @param methods Method names in display order.
-#' @param graphs Dataset names in display order. The simulation benchmark
-#'   uses the bundled reference layouts for its named graphs.
+#' @param graphs Dataset names in display order.
 #' @param node_labels Draw state names. Defaults to on for a single dataset.
 #' @param show_ref Include a panel for the reference when supplied.
+#' @param node_layout Optional reference coordinates with columns node, x, y,
+#'   radius and fill. Include a graph column for multiple datasets.
 #' @return A list of node positions and colours in panel order, invisibly.
 #' @examples
 #' ref <- bnlearn::model2network("[A][B|A][C|B]")
@@ -108,7 +109,7 @@ ugPlot <- function(ug, weight = FALSE, ..., nodes = NULL) {
 plotNet <- function(net, ref = NULL, main = NULL, node_col = NULL,
                     fontsize = 12, node_size = 0.8, sep = 0.45,
                     methods = NULL, graphs = NULL, node_labels = NULL,
-                    show_ref = !is.null(ref)) {
+                    show_ref = !is.null(ref), node_layout = NULL) {
   if (inherits(net, "bn")) net <- stats::setNames(list(net), if (is.null(main)) "Inferred" else main)
   if (!is.list(net) || !length(net)) stop("Supply at least one network.")
   grid <- !inherits(net[[1L]], "bn")
@@ -128,9 +129,11 @@ plotNet <- function(net, ref = NULL, main = NULL, node_col = NULL,
   if (is.null(methods)) methods <- names(net[[graphs[1L]]])
   if (is.null(node_labels)) node_labels <- !grid
   if (is.null(ref) && show_ref) stop("Supply a reference to show its panel.")
-  if (grid && !is.null(ref)) {
-    templates <- utils::read.csv(system.file("extdata", "simulation_node_layouts.csv",
-                                             package = "causfate", mustWork = TRUE))
+  if (!is.null(node_layout)) {
+    fields <- c("node", "x", "y", "radius", "fill", if (grid) "graph")
+    if (is.null(ref) || !all(fields %in% names(node_layout))) {
+      stop("Supply a reference and a node layout with columns: ", paste(fields, collapse = ", "))
+    }
   }
   labels <- c(if (show_ref) "Reference", methods)
   panels <- lapply(graphs, function(id) {
@@ -156,8 +159,14 @@ plotNet <- function(net, ref = NULL, main = NULL, node_col = NULL,
       direct <- dist == 1
       reach <- is.finite(dist)
       if (show_ref) edges <- c(list(bnlearn::arcs(truth)), edges)
-      nodes <- if (grid) templates[templates$graph == id, ]
-      if (!setequal(nodes$node, states)) nodes <- network_layout(truth, node_size, sep)
+      nodes <- if (is.null(node_layout)) {
+        network_layout(truth, node_size, sep)
+      } else if (grid) {
+        node_layout[node_layout$graph == id, , drop = FALSE]
+      } else node_layout
+      if (anyDuplicated(nodes$node) || !setequal(nodes$node, states)) {
+        stop("The layout must contain one row per reference state for ", id, ".")
+      }
       coords <- rep(list(nodes), length(edges))
     } else {
       coords <- lapply(fits, network_layout, node_size = node_size, sep = sep)

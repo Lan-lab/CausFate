@@ -1,7 +1,8 @@
-# Run from the repository root with Rscript benchmark/simulation_causfate.R [case|all]
+# Run from the repository root with Rscript benchmark/scripts/simulation_causfate.R [case|all]
 script_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
-benchmark_dir <- dirname(normalizePath(sub("^--file=", "", script_arg[1L])))
-source(file.path(benchmark_dir, "benchmark_functions.R"))
+script_dir <- dirname(normalizePath(sub("^--file=", "", script_arg[1L])))
+benchmark_dir <- dirname(script_dir)
+source(file.path(script_dir, "benchmark_functions.R"))
 
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) > 1L) stop("Supply one graph ID (e.g. Tree_3) or all.")

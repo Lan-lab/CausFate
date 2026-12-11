@@ -10,7 +10,7 @@ generateSimulationData <- function(n_nodes, data_type, seed = 42L,
   reference <- utils::read.csv(file.path(simulation_dir, "reference_edges.csv"))
   edges <- reference[reference$id == id, c("from", "to"), drop = FALSE]
   if (!nrow(edges) && families[[data_type]] != "Disconnected") stop("Missing reference for ", id)
-  source(file.path(simulation_dir, "gaussian.R"), local = TRUE)
+  source(file.path(simulation_dir, "scripts", "gaussian.R"), local = TRUE)
   sim <- gaussian_graph(id, edges, seed = seed)
   ref <- bnlearn::empty.graph(sim$nodes)
   if (nrow(edges)) bnlearn::arcs(ref) <- as.matrix(edges)

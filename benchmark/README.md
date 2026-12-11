@@ -13,7 +13,7 @@ The [executed notebook](simulation_benchmark.ipynb) benchmarks nine methods on t
 
 ## Installation
 
-Run the setup commands from the root of a [CausFate checkout](https://github.com/Lan-lab/CausFate). The notebook uses the reference graphs and benchmark scripts in this repository.
+Run the setup commands from the root of a [CausFate checkout](https://github.com/Lan-lab/CausFate). The notebook uses the [reference edges](reference_edges.csv) and [benchmark scripts](scripts/) in this repository.
 
 ### R and Jupyter
 
@@ -75,11 +75,11 @@ Both modes fit all nine methods under both root settings. The full run uses 84 d
 
 ## Network panels
 
-Set `shown_methods` and `show_nets` in the first code cell to choose the methods and graphs displayed by `plotNet()`. For example, `show_nets <- c("Tree_4", "Dense_8")` selects two networks. After fitting, rerun that cell and Sections 2.2 and 3.2 to change which networks appear. The default panels show a reference row and all nine methods for sparse, tree and dense networks with 3 and 9 states. The count panels use the first realization. The metric plots and paired tests cover all fitted methods. The tables and plots show Recall, Precision, Relaxed precision, Jaccard index and Hamming distance in that order.
+Set `shown_methods` and `show_nets` in the first code cell to choose the methods and graphs displayed by `plotNet()`. For example, `show_nets <- c("Tree_4", "Dense_8")` selects two networks. After fitting, rerun that cell and Sections 2.2 and 3.2 to change which networks appear. The panels share [node positions](simulation_node_layouts.csv) across methods. The default panels show a reference row and all nine methods for sparse, tree and dense networks with 3 and 9 states. The count panels use the first realization. The metric plots and paired tests cover all fitted methods. The tables and plots show Recall, Precision, Relaxed precision, Jaccard index and Hamming distance in that order.
 
 ## Data and plots
 
-Both data models use the same [reference edges](reference_edges.csv). Each dataset contains 500 features, 50 endpoint cells per state and 100 transition cells per edge. The [Gaussian generator](gaussian.R) provides continuous expression profiles and transition positions. The count model reuses those positions and calibrates expression and sequencing depth using the 5,035 cells from mouse M1 in the regional intestinal atlas. The notebook caches the source file in `cache/`. Use `CAUSFATE_SIM_CACHE` for a different cache directory or `CAUSFATE_HABER_GZ` for an existing compressed copy. [Haber et al., Nature (2017)](https://doi.org/10.1038/nature24489) · [GEO regional UMI counts](https://ftp.ncbi.nlm.nih.gov/geo/series/GSE92nnn/GSE92332/suppl/GSE92332_Regional_UMIcounts.txt.gz)
+Both data models use the same [reference edges](reference_edges.csv). Each dataset contains 500 features, 50 endpoint cells per state and 100 transition cells per edge. The [Gaussian generator](scripts/gaussian.R) provides continuous expression profiles and transition positions. The count model reuses those positions and calibrates expression and sequencing depth using the 5,035 cells from mouse M1 in the regional intestinal atlas. The notebook caches the source file in `cache/`. Use `CAUSFATE_SIM_CACHE` for a different cache directory or `CAUSFATE_HABER_GZ` for an existing compressed copy. [Haber et al., Nature (2017)](https://doi.org/10.1038/nature24489) · [GEO regional UMI counts](https://ftp.ncbi.nlm.nih.gov/geo/series/GSE92nnn/GSE92332/suppl/GSE92332_Regional_UMIcounts.txt.gz)
 
 The notebook checks matrix and label fingerprints for [Gaussian](gaussian_fingerprints.csv) and [count](count_fingerprints.csv) data. Gaussian expression is checked at six decimal places and bitwise agreement is also reported. Count matrices and state labels must match exactly.
 

@@ -15,7 +15,8 @@ plotNet(
   methods = NULL,
   graphs = NULL,
   node_labels = NULL,
-  show_ref = !is.null(ref)
+  show_ref = !is.null(ref),
+  node_layout = NULL
 )
 }
 \arguments{
@@ -38,12 +39,14 @@ columns from and to.}
 
 \item{methods}{Method names in display order.}
 
-\item{graphs}{Dataset names in display order. The simulation benchmark
-uses the bundled reference layouts for its named graphs.}
+\item{graphs}{Dataset names in display order.}
 
 \item{node_labels}{Draw state names. Defaults to on for a single dataset.}
 
 \item{show_ref}{Include a panel for the reference when supplied.}
+
+\item{node_layout}{Optional reference coordinates with columns node, x, y,
+radius and fill. Include a graph column for multiple datasets.}
 }
 \value{
 A list of node positions and colours in panel order, invisibly.
