@@ -6,16 +6,12 @@ CausFate is an R package for reconstructing directed cell-state transition netwo
 
 | To reproduce | Start here |
 |---|---|
-| Generate simulated data, learn networks, plot reconstruction metrics and run paired tests | [Simulation benchmark notebook](reproduction/simulations/generate_datasets.ipynb) · [Setup and data sources](reproduction/simulations/README.md) |
+| Generate simulated data, learn networks, plot reconstruction metrics and run paired tests | [Simulation benchmark notebook](reproduction/simulations/simulation_benchmark.ipynb) · [Setup and data sources](reproduction/simulations/README.md) |
 | Learn a network and rank genes in single-cell or bulk data | [HMR single-cell tutorial](tutorials/single-cell.ipynb) · [HMMA bulk tutorial](tutorials/bulk.ipynb) |
-| Run the network benchmark examples | [Benchmark guide](benchmark/README.md) |
-| Recreate the software environment | [R and Python environments](reproduction/environment/README.md) |
 
 The simulation notebook uses the same 21 reference DAGs for both expression models. It generates one Gaussian dataset and three count datasets per DAG. The notebook includes a small example and checks the generated matrices and cell-state labels against the benchmark fingerprints.
 
 ## Installation
-
-Use R with a C++ toolchain. The reproducibility environment is pinned to R 4.4.3. For the recorded package versions and the optional CellOracle environment, see the [environment guide](reproduction/environment/README.md).
 
 ```r
 install.packages(c("BiocManager", "remotes"))
@@ -24,7 +20,18 @@ remotes::install_version("bnlearn", version = "4.9.4", upgrade = "never")
 remotes::install_github("Lan-lab/CausFate", upgrade = "never")
 ```
 
-Load the package with `library(causfate)`. Seurat is installed with CausFate for the bundled single-cell HMR object. CellOracle and Python are needed for GRN propagation. The single-feature knockout and network reconstruction run in R.
+### Optional GRN-based perturbation
+
+GRN-based perturbation requires Python and [CellOracle](https://morris-lab.github.io/CellOracle.documentation/installation/index.html). Run the following commands from the repository root, then start R in the same shell.
+
+```sh
+python3.10 -m venv .causfate-grn
+. .causfate-grn/bin/activate
+python -m pip install setuptools==70.3.0 wheel==0.48.0 Cython==0.29.37 numpy==1.26.4 pysam==0.24.1
+python -m pip install --no-build-isolation --no-deps velocyto==0.17.17
+python -m pip install -r reproduction/environment/celloracle-python-3.10.txt
+export RETICULATE_PYTHON="$VIRTUAL_ENV/bin/python"
+```
 
 ## Quick start
 

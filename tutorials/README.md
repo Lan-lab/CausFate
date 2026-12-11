@@ -5,7 +5,7 @@ Both notebooks use datasets bundled with the R package. Each runs from data load
 - [Single-cell RNA](single-cell.ipynb) learns a six-state network from normalized HMR expression and estimates knockout effects across cell samples.
 - [Bulk expression](bulk.ipynb) uses the 2,000 highest-variance HMMA features for candidate voting, cycle removal, coefficient-based trimming and knockout.
 
-Install CausFate from the repository root and open a notebook in Jupyter with an R kernel. If R is missing from the kernel list, install the IRkernel R package and run `IRkernel::installspec()`. The [notebook environment](../reproduction/environment/README.md) includes the command-line runner. From the repository root, run either example as follows.
+Follow the [R and Jupyter setup](../reproduction/simulations/README.md#r-and-jupyter). Open either notebook with the R kernel or run it from the repository root.
 
 ```sh
 jupyter execute --timeout=7200 --output=single-cell.executed tutorials/single-cell.ipynb
