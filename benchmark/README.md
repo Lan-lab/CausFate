@@ -32,8 +32,8 @@ Activate the environment, install CausFate and register the R kernel.
 . .venv/bin/activate
 Rscript -e 'install.packages(c("remotes", "BiocManager", "IRkernel", "data.table", "ggplot2", "patchwork"), repos="https://cloud.r-project.org")'
 Rscript -e 'BiocManager::install(c("graph", "Rgraphviz"), ask=FALSE, update=FALSE)'
-Rscript -e 'remotes::install_version("bnlearn", version="4.9.4", repos="https://cloud.r-project.org", upgrade="never")'
-Rscript -e 'remotes::install_github("Lan-lab/CausFate", upgrade="never")'
+Rscript -e 'remotes::install_version("bnlearn", version="4.9.4", repos="https://cloud.r-project.org")'
+Rscript -e 'remotes::install_github("Lan-lab/CausFate")'
 Rscript -e 'IRkernel::installspec(name="ir", displayname="R (CausFate)", prefix=Sys.getenv("VIRTUAL_ENV"))'
 ```
 
@@ -49,7 +49,7 @@ export TETRAD_DIR="$PWD/.tetrad"
 mkdir -p "$TETRAD_DIR"
 Rscript -e 'BiocManager::install("RBGL", ask=FALSE, update=FALSE)'
 Rscript -e 'install.packages("rJava", repos="https://cloud.r-project.org")'
-Rscript -e 'v <- c(pcalg="2.7-12", caugi="1.4.0", causalDisco="1.2.1"); for (p in names(v)) remotes::install_version(p, version=v[[p]], repos="https://cloud.r-project.org", upgrade="never")'
+Rscript -e 'v <- c(pcalg="2.7-12", caugi="1.4.0", causalDisco="1.2.1"); for (p in names(v)) remotes::install_version(p, version=v[[p]], repos="https://cloud.r-project.org")'
 Rscript -e 'causalDisco::install_tetrad()'
 Rscript -e 'print(causalDisco::verify_tetrad())'
 ```

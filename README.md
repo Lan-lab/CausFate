@@ -17,8 +17,8 @@ Network learning and single-feature knockout run in R. The [R package versions](
 ```r
 install.packages(c("BiocManager", "remotes"))
 BiocManager::install(c("graph", "Rgraphviz"))
-remotes::install_version("bnlearn", version = "4.9.4", upgrade = "never")
-remotes::install_github("Lan-lab/CausFate", upgrade = "never")
+remotes::install_version("bnlearn", version = "4.9.4")
+remotes::install_github("Lan-lab/CausFate")
 ```
 
 ### Optional GRN-based perturbation
@@ -38,7 +38,7 @@ python -m pip check
 Install `reticulate` once in R.
 
 ```r
-remotes::install_version("reticulate", version = "1.47.0", upgrade = "never")
+remotes::install_version("reticulate", version = "1.47.0")
 ```
 
 Before starting R, select this environment in the same shell.
